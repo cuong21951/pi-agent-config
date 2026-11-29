@@ -4,11 +4,17 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENV_FLAG = re.compile(r"process\.env\.([A-Z_]+_SELFTEST)")
 
 
+def installed(selftest):
+    package = os.path.basename(selftest).removesuffix(".selftest.ts")
+    modules = os.path.join(ROOT, "npm", "node_modules")
+    return bool(glob.glob(os.path.join(modules, package)) + glob.glob(os.path.join(modules, "*", package)))
+
+
 def runs():
     for path in sorted(glob.glob(os.path.join(ROOT, "extensions", "*", "*.ts"))):
         for flag in sorted(set(ENV_FLAG.findall(open(path, encoding="utf-8").read()))):
             yield os.path.relpath(path, ROOT), [path], {flag: "1"}
-    for path in sorted(glob.glob(os.path.join(ROOT, "extensions", "*", "selftest.ts")) + glob.glob(os.path.join(ROOT, "patches", "*.selftest.ts"))):
+    for path in sorted(glob.glob(os.path.join(ROOT, "extensions", "*", "selftest.ts")) + [path for path in glob.glob(os.path.join(ROOT, "patches", "*.selftest.ts")) if installed(path)]):
         yield os.path.relpath(path, ROOT), [path], {}
     yield "patches/pi-coding-agent.patch.mjs --check", [os.path.join(ROOT, "patches", "pi-coding-agent.patch.mjs"), "--check"], {}
 
