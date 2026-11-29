@@ -18,6 +18,15 @@
        ctx.ui.notify(
          `MCP: direct tools refreshed (+${result.added.length}, ~${result.updated.length}, -${result.deactivated.length})`,
          "info",
+@@ -885,7 +885,7 @@
+   pi.on("tool_result", (event) => toolErrorOverride(event.details));
+ 
+   const registerMcpCommand = (commandName: string) => pi.registerCommand(commandName, {
+-    description: "Show MCP server status",
++    description: "Manage MCP servers",
+     getArgumentCompletions: (prefix: string) => {
+       const normalized = prefix.trimStart();
+       const argumentMatch = normalized.match(/^(\S+)\s+(.*)$/);
 @@ -1131,6 +1131,7 @@
          code: Type.String({ description: "Trusted JavaScript MCP script. Use tools.<prefixedToolName>(args) and emit(value)." }),
          timeoutMs: optionalNumber({ minimum: 1, description: "Execution timeout in milliseconds (default: 30000)" }),
@@ -424,7 +433,7 @@
  import { dirname } from "node:path";
  import { getAgentPath } from "./agent-dir.ts";
  import { createHash } from "node:crypto";
-@@ -77,7 +77,11 @@ export function saveMetadataCache(cache: MetadataCache): void {
+@@ -77,7 +77,11 @@
  
    const tmpPath = `${cachePath}.${process.pid}.tmp`;
    writeFileSync(tmpPath, JSON.stringify(merged), "utf-8");
@@ -439,27 +448,24 @@
  export function computeServerHash(definition: ServerEntry, environment: NodeJS.ProcessEnv = process.env): string {
 --- a/mcp-panel-theme.ts
 +++ b/mcp-panel-theme.ts
-@@ -63,6 +63,9 @@
+@@ -63,6 +63,8 @@
    bold(text: string): string;
    italic(text: string): string;
    inverse(text: string): string;
 +  connected(text: string): string;
 +  rule(text: string): string;
-+  value(text: string): string;
  }
  
  const identity = (text: string): string => text;
-@@ -81,15 +84,24 @@
+@@ -81,15 +83,22 @@
    bold: identity,
    italic: identity,
    inverse: identity,
 +  connected: identity,
 +  rule: identity,
-+  value: identity,
  };
  
 +const ACCENT_FG = "\x1b[38;2;153;204;255m";
-+const VALUE_FG = "\x1b[38;2;255;255;255m";
 +const CONNECTED_FG = "\x1b[38;2;51;153;255m";
 +const CONNECTED_RESET = "\x1b[0m";
 +const FG_RESET = "\x1b[39m";
@@ -476,13 +482,12 @@
      direct: (text) => theme.fg("success", text),
      needsAuth: (text) => theme.fg("warning", text),
      placeholder: (text) => theme.fg("dim", text),
-@@ -100,5 +112,8 @@
+@@ -100,5 +109,7 @@
      bold: (text) => theme.bold(text),
      italic: (text) => theme.italic(text),
      inverse: (text) => theme.inverse(text),
 +    connected: (text) => `${CONNECTED_FG}${text}${CONNECTED_RESET}`,
 +    rule: (text) => `${ACCENT_FG}${text}${FG_RESET}`,
-+    value: (text) => `${VALUE_FG}${text}${FG_RESET}`,
    };
  }
 --- a/commands.ts
@@ -634,7 +639,7 @@
  
    constructor(
      private readonly getState: () => McpPanelViewState,
-@@ -131,304 +160,349 @@
+@@ -131,304 +160,343 @@
    ) {}
  
    render(width: number): string[] {
@@ -685,18 +690,18 @@
 +  }
 +
 +  private renderList(state: McpPanelViewState): void {
-+    const title = state.authOnly ? "Authenticate MCP server" : "Manage MCP servers";
-+    this.addRow(`   ${this.theme.bold(this.theme.title(title))}`);
++    const title = state.authOnly ? "Authenticate MCP server" : "MCP servers";
++    this.addRow(`  ${this.theme.bold(this.theme.title(title))}`);
 +    if (!state.authOnly) {
 +      const count = state.servers.length;
-+      this.addRow(`   ${this.theme.description(`${count} server${count === 1 ? "" : "s"}`)}`);
++      this.addRow(`  ${this.theme.description(`${count} server${count === 1 ? "" : "s"}`)}`);
 +    }
 +    this.addBlank();
 +
      if (state.noticeLines.length > 0) {
        for (const notice of state.noticeLines) {
 -        this.addRow(this.theme.hint(this.theme.italic(sanitizeDisplayText(notice))), innerWidth);
-+        this.addRow(`   ${this.theme.hint(this.theme.italic(sanitizeDisplayText(notice)))}`);
++        this.addRow(`  ${this.theme.hint(this.theme.italic(sanitizeDisplayText(notice)))}`);
        }
 -      this.addRow("", innerWidth);
 +      this.addBlank();
@@ -714,7 +719,7 @@
 -        innerWidth,
 -      );
 -      this.addRow("", innerWidth);
-+      this.addRow(`   ${this.theme.hint(this.theme.italic(state.authOnly ? "No OAuth-capable MCP servers configured." : "No MCP servers configured."))}`);
++      this.addRow(`  ${this.theme.hint(this.theme.italic(state.authOnly ? "No OAuth-capable MCP servers configured." : "No MCP servers configured."))}`);
 +      this.addBlank();
      } else {
 +      if (state.descSearchActive || state.nameQuery) {
@@ -747,7 +752,7 @@
 +          const group = groupLabel(server);
 +          if (group !== lastGroup) {
 +            if (lastGroup !== null) this.addBlank();
-+            this.addRow(`     ${this.renderGroupLabel(group)}`);
++            this.addRow(`    ${this.renderGroupLabel(group)}`);
 +            lastGroup = group;
 +          }
 +          this.addRow(this.renderServerRow(server, isCursor));
@@ -755,13 +760,13 @@
 -            for (const line of this.wrapText(sanitizeDisplayText(server.failureMessage), innerWidth - 6)) {
 -              this.addRow(`    ${this.theme.cancel(line)}`, innerWidth);
 +            for (const line of wrapText(sanitizeDisplayText(server.failureMessage), this.width - 8)) {
-+              this.addRow(`       ${this.theme.cancel(line)}`);
++              this.addRow(`      ${this.theme.cancel(line)}`);
              }
            }
          } else if (item.toolIndex !== undefined) {
            const tool = server.tools[item.toolIndex];
 -          if (tool) this.addRow(this.renderToolRow(tool, isCursor, innerWidth), innerWidth);
-+          if (tool) this.addRow(`   ${this.renderToolRow(tool, isCursor, this.width - 5)}`);
++          if (tool) this.addRow(`  ${this.renderToolRow(tool, isCursor, this.width - 4)}`);
          }
        }
  
@@ -775,25 +780,26 @@
 -          innerWidth,
 -        );
 -        this.addRow("", innerWidth);
-+        this.addRow(`   ${this.progressDots(progress, 10)}  ${this.theme.hint(`${state.cursorIndex + 1}/${total}`)}`);
++        this.addRow(`  ${this.progressDots(progress, 10)}  ${this.theme.hint(`${state.cursorIndex + 1}/${total}`)}`);
 +        this.addBlank();
        }
  
        if (state.importNotice) {
 -        this.addRow(this.theme.needsAuth(this.theme.italic(sanitizeDisplayText(state.importNotice))), innerWidth);
 -        this.addRow("", innerWidth);
-+        this.addRow(`   ${this.theme.needsAuth(this.theme.italic(sanitizeDisplayText(state.importNotice)))}`);
++        this.addRow(`  ${this.theme.needsAuth(this.theme.italic(sanitizeDisplayText(state.importNotice)))}`);
 +        this.addBlank();
        }
        if (state.authNotice) {
 -        this.addRow(this.theme.needsAuth(this.theme.italic(sanitizeDisplayText(state.authNotice))), innerWidth);
 -        this.addRow("", innerWidth);
-+        this.addRow(`   ${this.theme.needsAuth(this.theme.italic(sanitizeDisplayText(state.authNotice)))}`);
++        this.addRow(`  ${this.theme.needsAuth(this.theme.italic(sanitizeDisplayText(state.authNotice)))}`);
 +        this.addBlank();
 +      }
 +
 +      if (!state.authOnly) {
-+        this.addRow(`   ${this.theme.description("https://code.claude.com/docs/en/mcp for help")}`);
++        this.addRow(`  ${this.theme.description("Learn more: https://code.claude.com/docs/en/mcp")}`);
++        this.addBlank();
        }
      }
  
@@ -801,7 +807,7 @@
 -    this.addRow("", innerWidth);
 +    if (state.dirty) {
 +      const saveHint = state.saveLabel ? this.theme.hint(` · ${state.saveLabel} to save`) : "";
-+      this.addRow(`   ${this.theme.needsAuth("unsaved changes")}${saveHint}`);
++      this.addRow(`  ${this.theme.needsAuth("unsaved changes")}${saveHint}`);
 +    }
  
 -    if (state.confirmingDiscard) {
@@ -816,15 +822,15 @@
 -      this.addRow(this.theme.description("select a server to authenticate"), innerWidth);
 +    const hintText = state.authOnly
 +      ? "↑/↓ to navigate · Enter/ctrl+a to authenticate · Esc to cancel"
-+      : "↑/↓ to navigate · Enter to confirm · Esc to cancel";
-+    this.addRow(`   ${this.theme.description(this.theme.italic(hintText))}`);
++      : "Enter to view · Esc to close";
++    this.addRow(`  ${this.theme.description(this.theme.italic(hintText))}`);
 +  }
 +
 +  private renderSearchRow(state: McpPanelViewState): void {
 +    const icon = this.theme.border("◎");
 +    const cursor = this.theme.selected("│");
 +    if (state.descSearchActive) {
-+      this.addRow(`   ${icon}  ${this.theme.needsAuth("desc:")} ${state.descQuery}${cursor}`);
++      this.addRow(`  ${icon}  ${this.theme.needsAuth("desc:")} ${state.descQuery}${cursor}`);
      } else {
 -      let directCount = 0;
 -      let directTokens = 0;
@@ -879,7 +885,7 @@
 -        currentLine += (currentWidth > 0 ? gap : "") + hint;
 -        currentWidth += needed;
 -      }
-+      this.addRow(`   ${icon}  ${state.nameQuery}${cursor}`);
++      this.addRow(`  ${icon}  ${state.nameQuery}${cursor}`);
      }
 -    if (currentLine) this.addRow(this.theme.hint(currentLine), innerWidth);
 +  }
@@ -904,10 +910,10 @@
 +    const icon = statusIcon(server, this.theme);
 +
 +    if (!server.hasCachedData && !server.disabled) {
-+      return `   ${cursor} ${icon} ${name}${importSuffix}  ${this.theme.description("(not cached)")}`;
++      return `  ${cursor} ${icon} ${name}${importSuffix}  ${this.theme.description("(not cached)")}`;
 +    }
 +
-+    return `   ${cursor} ${icon} ${name}${importSuffix}   ${this.renderStatusSuffix(server)}`;
++    return `  ${cursor} ${icon} ${name}${importSuffix}   ${this.renderStatusSuffix(server)}`;
    }
  
 -  private addRow(content: string, innerWidth: number): void {
@@ -945,14 +951,13 @@
 -    const fitted = truncateToWidth(" " + sanitizeRowContent(content), innerWidth, "…", true);
 -    return this.theme.border("│") + fitted + this.theme.border("│");
 +  private renderActions(state: McpPanelViewState, server: ServerState): void {
-+    const heading = `${titleCase(sanitizeDisplayText(server.name))} MCP Server`;
-+    this.addRow(`   ${this.theme.bold(this.theme.title(heading))}`);
++    this.addRow(`  ${this.theme.bold(this.theme.title(sanitizeDisplayText(server.name)))}`);
++    this.addRow(`  ${this.theme.description("MCP server")}`);
 +    this.addBlank();
-+    this.addRow(`   ${this.theme.bold("Status:")}           ${statusIcon(server, this.theme)} ${statusWord(server)}`);
-+    this.addRow(`   ${this.theme.bold("Config location:")}  ${this.theme.description(server.path || "Dynamically configured")}`);
-+    this.addRow(`   ${this.theme.bold("Capabilities:")} ${this.theme.value(server.tools.length > 0 ? "tools" : "none")}`);
++    this.addRow(`  ${this.theme.bold("Status:")}           ${statusIcon(server, this.theme)} ${statusWord(server)}`);
++    this.addRow(`  ${this.theme.bold("Config location:")}  ${server.path || "Dynamically configured"}`);
 +    const toolsTotal = server.tools.length;
-+    this.addRow(`   ${this.theme.bold("Tools:")} ${this.theme.description(`${toolsTotal} tool${toolsTotal === 1 ? "" : "s"}`)}`);
++    this.addRow(`  ${this.theme.bold("Capabilities:")}     ${toolsTotal} tool${toolsTotal === 1 ? "" : "s"}`);
 +    this.addBlank();
 +
 +    for (let index = 0; index < state.actionItems.length; index++) {
@@ -960,73 +965,71 @@
 +      if (!item) continue;
 +      const isCursor = index === state.actionsCursor;
 +      const cursor = isCursor ? this.theme.selected("❯") : " ";
-+      const number = this.theme.description(`${index + 1}. `);
 +      const label = isCursor ? this.theme.selected(item.label) : item.label;
-+      this.addRow(`   ${cursor} ${number}${label}`);
++      this.addRow(`  ${cursor} ${label}`);
 +    }
 +
 +    this.addBlank();
-+    this.addRow(`   ${this.theme.description(this.theme.italic("↑/↓ to navigate · Enter to select · Esc to back"))}`);
++    this.addRow(`  ${this.theme.description(this.theme.italic("↑/↓ to navigate · Enter to select · Esc to go back"))}`);
 +  }
 +
 +  private renderTools(state: McpPanelViewState, server: ServerState): void {
-+    this.addRow(`   ${this.theme.bold(this.theme.title(`Tools for ${sanitizeDisplayText(server.name)}`))}`);
++    this.addRow(`  ${this.theme.bold(this.theme.title(`Tools for ${sanitizeDisplayText(server.name)}`))}`);
 +    const total = server.tools.length;
-+    this.addRow(`   ${this.theme.description(`${total} tool${total === 1 ? "" : "s"}`)}`);
++    this.addRow(`  ${this.theme.description(`${total} tool${total === 1 ? "" : "s"}`)}`);
 +    this.addBlank();
 +
 +    if (total === 0) {
-+      this.addRow(`   ${this.theme.hint(this.theme.italic("No tools available."))}`);
++      this.addRow(`  ${this.theme.hint(this.theme.italic("No tools available."))}`);
 +    } else {
 +      const maxVisible = McpPanel.MAX_VISIBLE;
 +      const [startIndex, endIndex] = windowRange(state.toolsCursor, total, maxVisible);
 +      for (let index = startIndex; index < endIndex; index++) {
 +        const tool = server.tools[index];
 +        if (!tool) continue;
-+        this.addRow(`   ${this.renderToolRow(tool, index === state.toolsCursor, this.width - 3, false)}`);
++        this.addRow(`  ${this.renderToolRow(tool, index === state.toolsCursor, this.width - 2, false)}`);
 +      }
 +      if (total > maxVisible) {
 +        this.addBlank();
 +        const progress = Math.round(((state.toolsCursor + 1) / total) * 10);
-+        this.addRow(`   ${this.progressDots(progress, 10)}  ${this.theme.hint(`${state.toolsCursor + 1}/${total}`)}`);
++        this.addRow(`  ${this.progressDots(progress, 10)}  ${this.theme.hint(`${state.toolsCursor + 1}/${total}`)}`);
 +      }
 +    }
 +
 +    this.addBlank();
 +    const directHint = server.directCount > 0 ? " · space to toggle direct" : "";
-+    this.addRow(`   ${this.theme.description(this.theme.italic(`↑/↓ to navigate · Enter to select · Esc to back${directHint}`))}`);
++    this.addRow(`  ${this.theme.description(this.theme.italic(`↑/↓ to navigate · Enter to view · Esc to go back${directHint}`))}`);
 +  }
 +
 +  private renderDetail(server: ServerState, tool: ToolState): void {
-+    this.addRow(`   ${this.theme.bold(this.theme.title(sanitizeDisplayText(tool.name)))}`);
-+    this.addRow(`   ${this.theme.description(sanitizeDisplayText(server.name))}`);
++    this.addRow(`  ${this.theme.bold(this.theme.title(sanitizeDisplayText(tool.name)))}`);
++    this.addRow(`  ${this.theme.description(sanitizeDisplayText(server.name))}`);
 +    this.addBlank();
-+    this.addRow(`   ${this.theme.bold("Tool name:")} ${this.theme.description(sanitizeDisplayText(tool.name))}`);
 +    const fullName = formatToolName(tool.name, server.name, server.toolPrefix);
-+    this.addRow(`   ${this.theme.bold("Full name:")} ${this.theme.description(fullName)}`);
++    this.addRow(`  ${this.theme.bold("Full name:")}  ${fullName}`);
 +    this.addBlank();
-+    this.addRow(`   ${this.theme.bold("Description:")}`);
++    this.addRow(`  ${this.theme.bold("Description")}`);
 +    const description = sanitizeDisplayText(tool.description) || "No description provided.";
 +    for (const line of wrapText(description, this.width - 4)) {
-+      this.addRow(`   ${line}`);
++      this.addRow(`  ${line}`);
 +    }
 +    this.addBlank();
-+    this.addRow(`   ${this.theme.bold("Parameters:")}`);
++    this.addRow(`  ${this.theme.bold("Parameters")}`);
 +    const params = schemaParameters(tool.inputSchema);
 +    if (params.length === 0) {
-+      this.addRow(`     ${this.theme.description("No parameters.")}`);
++      this.addRow(`    ${this.theme.description("No parameters.")}`);
 +    } else {
 +      for (const param of params) {
 +        const requiredWord = this.theme.description(param.required ? " (required)" : " (optional)");
-+        this.addRow(`     ● ${sanitizeDisplayText(param.name)}${requiredWord}: ${this.theme.description(param.type)}`);
++        this.addRow(`    ● ${sanitizeDisplayText(param.name)}${requiredWord}: ${this.theme.description(param.type)}`);
 +      }
 +    }
 +    this.addBlank();
-+    this.addRow(`   ${this.theme.description(this.theme.italic("Esc to go back"))}`);
++    this.addRow(`  ${this.theme.description(this.theme.italic("Esc to go back"))}`);
 +  }
 +
 +  private renderDiscard(state: McpPanelViewState): void {
-+    this.addRow(`   ${this.theme.bold("Discard unsaved changes?")}`);
++    this.addRow(`  ${this.theme.bold("Discard unsaved changes?")}`);
 +    this.addBlank();
 +    const discardButton = state.discardSelected === 0
 +      ? this.theme.inverse(this.theme.bold(this.theme.cancel("  Discard  ")))
@@ -1034,7 +1037,7 @@
 +    const keepButton = state.discardSelected === 1
 +      ? this.theme.inverse(this.theme.bold(this.theme.confirm("  Keep & Close  ")))
 +      : this.theme.hint("  Keep & Close  ");
-+    this.addRow(`   ${discardButton}   ${keepButton}`);
++    this.addRow(`  ${discardButton}   ${keepButton}`);
    }
  
    private progressDots(filled: number, total: number): string {
@@ -1175,8 +1178,9 @@
 -    if (state.authOnly) return `  ${this.theme.description("idle")}`;
 -    return "";
 -  }
-+function titleCase(name: string): string {
-+  return name.length > 0 ? name.charAt(0).toUpperCase() + name.slice(1) : name;
++function groupLabel(server: ServerState): string {
++  const kindLabel = server.source === "project" ? "Project MCPs" : "User MCPs";
++  return server.path ? `${kindLabel} (${server.path})` : "Other MCPs";
 +}
  
 -  private renderToolRow(tool: ToolState, isCursor: boolean, innerWidth: number): string {
@@ -1185,9 +1189,9 @@
 -    const toolName = sanitizeDisplayText(tool.name);
 -    const description = sanitizeDisplayText(tool.description);
 -    const name = isCursor ? this.theme.bold(this.theme.selected(toolName)) : toolName;
-+function groupLabel(server: ServerState): string {
-+  const kindLabel = server.source === "project" ? "Project MCPs" : "User MCPs";
-+  return server.path ? `${kindLabel} (${server.path})` : "Built-in MCPs (always available)";
++function statusIcon(server: ServerState, theme: McpPanelTheme): string {
++  if (server.connectionStatus === "connected") return theme.connected("✔");
++  return theme.needsAuth("⚠");
 +}
  
 -    const prefixLength = 7 + visibleWidth(toolName);
@@ -1195,25 +1199,20 @@
 -    const descriptionText = maxDescriptionLength > 5 && description
 -      ? this.theme.description(`— ${truncateToWidth(description, maxDescriptionLength, "…")}`)
 -      : "";
-+function statusIcon(server: ServerState, theme: McpPanelTheme): string {
-+  if (server.connectionStatus === "connected") return theme.connected("✔");
-+  return theme.needsAuth("⚠");
-+}
- 
--    return `  ${cursor} ${toggleIcon} ${name} ${descriptionText}`;
--  }
 +function statusWord(server: ServerState): string {
 +  if (server.disabled) return "disabled";
 +  return server.connectionStatus === "needs-auth" ? "needs auth" : server.connectionStatus;
 +}
-+
+ 
+-    return `  ${cursor} ${toggleIcon} ${name} ${descriptionText}`;
+-  }
 +interface ActionItem {
 +  label: string;
 +  run: () => void;
  }
  
  class McpPanel {
-@@ -451,6 +525,12 @@
+@@ -451,6 +519,12 @@
    private readonly view: McpPanelView;
    private authOnly: boolean;
    private keys: PanelKeys;
@@ -1226,7 +1225,7 @@
  
    static readonly MAX_VISIBLE = 12;
    private static readonly INACTIVITY_MS = 60_000;
-@@ -462,7 +542,7 @@
+@@ -462,7 +536,7 @@
      private callbacks: McpPanelCallbacks,
      tui: { requestRender(): void },
      private done: (result: McpPanelResult) => void,
@@ -1235,7 +1234,7 @@
    ) {
      this.tui = tui;
      this.noticeLines = options.noticeLines ?? [];
-@@ -476,6 +556,7 @@
+@@ -476,6 +550,7 @@
        const prov = provenance.get(serverName);
        const cachedEntry = this.cache?.servers?.[serverName];
        const serverCache = cachedEntry && isServerCacheValid(cachedEntry, definition) ? cachedEntry : undefined;
@@ -1243,7 +1242,7 @@
  
        const globalDirect = config.settings?.directTools;
        let toolFilter: true | string[] | false = false;
-@@ -501,6 +582,7 @@
+@@ -501,6 +576,7 @@
              isDirect,
              wasDirect: isDirect,
              estimatedTokens: estimateTokens(tool),
@@ -1251,7 +1250,7 @@
            });
          }
          if (definition.exposeResources !== false) {
-@@ -538,9 +620,10 @@
+@@ -538,9 +614,10 @@
        }
        this.servers.push({
          name: serverName,
@@ -1263,7 +1262,7 @@
          ...(definition.includeTools !== undefined ? { includeTools: definition.includeTools } : {}),
          ...(definition.excludeTools !== undefined ? { excludeTools: definition.excludeTools } : {}),
          exposeResources: definition.exposeResources !== false,
-@@ -582,42 +665,29 @@
+@@ -582,42 +659,29 @@
      for (let si = 0; si < this.servers.length; si++) {
        const server = this.servers[si];
        if (!server) continue;
@@ -1322,7 +1321,7 @@
      }
    }
  
-@@ -646,6 +716,57 @@
+@@ -646,6 +710,58 @@
      return { changes, disabledChanges, cancelled: false };
    }
  
@@ -1361,7 +1360,7 @@
 +    }
 +    items.push({ label: "Reconnect", run: () => this.reconnectServer(server) });
 +    items.push({
-+      label: server.disabled ? "Enable" : "Disable",
++      label: server.disabled ? "Enable" : "Disable in this project",
 +      run: () => {
 +        server.disabled = !server.disabled;
 +        this.updateDirty();
@@ -1374,13 +1373,14 @@
 +    if (server.connectionStatus === "failed" && server.failureMessage) {
 +      items.push({ label: "Copy error message", run: () => this.copyServerError(server) });
 +    }
++    items.push({ label: "Back", run: () => this.popScreen() });
 +    return items;
 +  }
 +
    handleInput(data: string): void {
      this.resetInactivityTimeout();
      this.importNotice = null;
-@@ -656,7 +777,6 @@
+@@ -656,7 +772,6 @@
        return;
      }
  
@@ -1388,7 +1388,7 @@
      if (matchesKey(data, "ctrl+c")) {
        this.cleanup();
        this.done({ cancelled: true, changes: new Map(), disabledChanges: new Map() });
-@@ -669,7 +789,13 @@
+@@ -669,7 +784,13 @@
        return;
      }
  
@@ -1403,7 +1403,7 @@
      if (this.descSearchActive) {
        if (matchesKey(data, "escape") || this.keys.selectConfirm(data)) {
          this.descSearchActive = false;
-@@ -689,7 +815,6 @@
+@@ -689,7 +810,6 @@
        if (this.keys.selectUp(data)) { this.moveCursor(-1); return; }
        if (this.keys.selectDown(data)) { this.moveCursor(1); return; }
        if (matchesKey(data, "space")) {
@@ -1411,7 +1411,7 @@
          const item = this.visibleItems[this.cursorIndex];
          if (item) this.toggleItem(item);
          return;
-@@ -740,17 +865,11 @@
+@@ -740,17 +860,11 @@
            this.authenticateServer(server);
            return;
          }
@@ -1431,7 +1431,7 @@
        }
        return;
      }
-@@ -785,16 +904,7 @@
+@@ -785,16 +899,7 @@
        if (!item) return;
        const server = this.servers[item.serverIndex];
        if (!server || server.connectionStatus !== "failed" || !server.failureMessage) return;
@@ -1449,7 +1449,7 @@
        return;
      }
  
-@@ -807,7 +917,6 @@
+@@ -807,7 +912,6 @@
        return;
      }
  
@@ -1457,7 +1457,7 @@
      if (matchesKey(data, "backspace")) {
        if (this.nameQuery.length > 0) {
          this.nameQuery = this.nameQuery.slice(0, -1);
-@@ -817,7 +926,6 @@
+@@ -817,7 +921,6 @@
        return;
      }
  
@@ -1465,7 +1465,7 @@
      if (data.length === 1 && data.charCodeAt(0) >= 32) {
        this.nameQuery += data;
        this.rebuildVisibleItems();
-@@ -826,6 +934,47 @@
+@@ -826,6 +929,47 @@
      }
    }
  
@@ -1513,7 +1513,7 @@
    private authenticateSelectedServer(item: VisibleItem): void {
      const server = this.servers[item.serverIndex];
      if (server) this.authenticateServer(server);
-@@ -899,6 +1048,19 @@
+@@ -899,6 +1043,19 @@
      });
    }
  
@@ -1533,7 +1533,7 @@
    private toggleItem(item: VisibleItem): void {
      if (this.authOnly) return;
      const server = this.servers[item.serverIndex];
-@@ -1015,6 +1177,7 @@
+@@ -1015,6 +1172,7 @@
          isDirect,
          wasDirect: prev !== undefined ? server.tools.find((t) => t.name === tool.name)?.wasDirect ?? false : false,
          estimatedTokens: estimateTokens(tool),
@@ -1541,7 +1541,7 @@
        });
      }
  
-@@ -1054,6 +1217,8 @@
+@@ -1054,6 +1212,8 @@
    }
  
    private getViewState(): McpPanelViewState {
@@ -1550,7 +1550,7 @@
      return {
        noticeLines: this.noticeLines,
        servers: this.servers,
-@@ -1070,6 +1235,12 @@
+@@ -1070,6 +1230,12 @@
        authInFlight: this.authInFlight,
        authOnly: this.authOnly,
        saveLabel: this.keys.saveLabel(),

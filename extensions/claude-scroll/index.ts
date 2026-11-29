@@ -3,6 +3,7 @@ import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
 export type Seen = { assistant: boolean; text: boolean };
 type ScrollView = { isFollowingEnd: boolean; scrollTop: number };
+type Anchored = { width: number; lines: readonly string[] };
 type Box = { clip: { y: number }; scrollContentLines?: string[] };
 type Theme = { fg(role: never, text: string): string; bg(role: never, text: string): string };
 
@@ -37,6 +38,20 @@ export function stickyPrompt(lines: readonly string[], scrollTop: number, shown 
 	return undefined;
 }
 
+const WORD_CHARS = /[\p{L}\p{N}]/gu;
+const wordChars = (line: string) => plain(line).match(WORD_CHARS)?.length ?? 0;
+
+export function anchorTop(before: readonly string[], top: number, after: readonly string[]): number {
+	let target = 0;
+	for (let row = 0; row < Math.min(top, before.length); row++) target += wordChars(before[row]);
+	let seen = 0;
+	for (let row = 0; row < after.length; row++) {
+		seen += wordChars(after[row]);
+		if (seen > target) return row;
+	}
+	return after.length;
+}
+
 export function newMessageRuns(messages: readonly Seen[], from: number): number {
 	let runs = 0;
 	let inRun = false;
@@ -55,8 +70,14 @@ export function pillLabel(count: number, columns: number): string {
 
 export default function (pi: ExtensionAPI) {
 	const seen: Seen[] = [];
+	const anchored = new WeakMap<object, Anchored>();
 	let away: number | undefined;
 	let shown = false;
+	(globalThis as Record<string, unknown>).__claudeResizeAnchor = (view: ScrollView & { currentScrollTop: number }, width: number, lines: readonly string[]) => {
+		const last = anchored.get(view);
+		anchored.set(view, { width, lines });
+		if (last && last.width !== width && !view.isFollowingEnd) view.currentScrollTop = anchorTop(last.lines, view.scrollTop, lines);
+	};
 	pi.on("message_start", (event) => {
 		if (event.message.role === "user") (globalThis as { __claudeViewport?: { transcript: { scrollToEnd(): void } } }).__claudeViewport?.transcript.scrollToEnd();
 	});
@@ -83,7 +104,7 @@ export default function (pi: ExtensionAPI) {
 			if (!box || !text) return screen;
 			const row = plain(truncateToWidth(`${POINTER} ${text}`, width - 1, "…"));
 			const result = [...screen];
-			result[box.clip.y] = theme.bg("userMessageBg" as never, theme.fg("dim" as never, row) + " ".repeat(Math.max(0, width - visibleWidth(row))));
+			result[box.clip.y] = theme.bg("userMessageBg" as never, theme.fg("text" as never, row) + " ".repeat(Math.max(0, width - visibleWidth(row))));
 			return result;
 		};
 		hooks.__claudeScrollPill = (columns: number) =>
@@ -119,6 +140,11 @@ if (process.env.CLAUDE_SCROLL_SELFTEST) {
 	check(stickyPrompt(lines, 9) === "Show the markdown sample.", "an assistant block's zone start is not a prompt");
 	check(stickyPrompt(lines, 12) === "first paragraph", "only the prompt's first paragraph is shown");
 	check(promptText([`${END}${A}❯ ${"x".repeat(600)}`], 0).length === 500, "500 characters at most");
+	const narrow = ["", "alpha beta", "gamma", "", "delta epsilon"];
+	const wide = ["alpha", "beta gamma", "", "delta epsilon"];
+	check(anchorTop(narrow, 4, wide) === 3 && anchorTop(narrow, 3, wide) === 3, "after a resize the top row is the one holding the same text, and a blank row above a paragraph lands on that paragraph's first row (Claude 2.1.332, measured on three resizes)");
+	check(anchorTop(narrow, 2, wide) === 1 && anchorTop(wide, 1, narrow) === 1, "a row in the middle of a paragraph lands on whichever row now holds its first character");
+	check(anchorTop(narrow, 5, wide) === wide.length, "past the last text it lands past the end, where the layout clamps it");
 	const user = { assistant: false, text: true };
 	const reply = { assistant: true, text: true };
 	const toolCall = { assistant: true, text: false };

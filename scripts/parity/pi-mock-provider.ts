@@ -10,7 +10,7 @@ export default function (pi: ExtensionAPI) {
     api: "anthropic-messages",
     models: [
       ["claude-haiku-4-5", "Claude Haiku 4.5", 64000],
-      ["claude-fable-5-1", "Claude Fable 5.1", 64000],
+      ["claude-fable-5-2", "Claude Fable 5.2", 128000],
       ["claude-opus-5-5", "Claude Opus 5.5", 128000],
     ].map(([id, name, maxTokens]) => ({
       id: id as string,

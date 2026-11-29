@@ -3,10 +3,10 @@ import { SettingsManager, VERSION } from "@earendil-works/pi-coding-agent";
 import type { Component, KeybindingsManager, TUI, Theme } from "@earendil-works/pi-tui";
 import { matchesKey } from "@earendil-works/pi-tui";
 import { hex } from "./colors.ts";
-import { TAB_BAR_TABS, openPanel, paneRows, tabBarRow } from "./tabs.ts";
+import { PANEL_INDENT, TAB_BAR_TABS, openPanel, paneRows, panelHintRow, tabBarRow } from "./tabs.ts";
 
 const LABEL_GAP = 2;
-const INDENT = "   ";
+const INDENT = PANEL_INDENT;
 
 export interface McpStatusServerLike {
 	status: string;
@@ -79,7 +79,7 @@ export function statusPanelRows(data: StatusPanelData, width: number, paint: (co
 		"",
 		...rows.map((row) => (row ? `${INDENT}${labelRow(row[0], row[1], labelWidth, bold)}` : "")),
 		"",
-		`${INDENT}${paint("999999", "Esc to cancel")}`,
+		panelHintRow(),
 	];
 }
 
@@ -115,7 +115,7 @@ function statusComponent(data: StatusPanelData, theme: Theme, keybindings: Keybi
 
 export function registerStatusPanel(pi: ExtensionAPI, getMcpSnapshot: () => McpStatusSnapshotLike | undefined): void {
 	pi.registerCommand("status", {
-		description: "Show pi's status including version, model, account, and MCP servers",
+		description: "Show version, account, model, MCP servers, and setup warnings",
 		handler: async (_args, ctx) => {
 			if (!ctx.hasUI) return;
 			const data = gatherStatusData(ctx, getMcpSnapshot());
@@ -158,10 +158,10 @@ if (process.env.CLAUDE_PANELS_STATUS_SELFTEST) {
 	};
 	const rows = statusPanelRows(data, 80, plain, bold);
 	check(rows[0]!.length === 80, "the top rule spans the full panel width, like Claude's status/usage dialogs");
-	check(rows[1] === `   ${tabBarRow(TAB_BAR_TABS, "Status", plain, bold)}` && rows[2] === "", "the tab row sits directly under the rule, three columns in, followed by one blank row (Claude 2.1.289 m6d-panels rows 2-4)");
-	check(rows.slice(3, 10).map((row) => row.replace(/\] +/, "] ").trimEnd()).join("|") === "   [Version:] 0.85.1|   [Session name:] /rename to add a name|   [Session ID:] abc-123|   [Session kind:] interactive|   [cwd:] C:\\work||   [Provider:] github-copilot", "rows follow Claude's order Version, Session name, Session ID, Session kind, cwd, then a blank row; an unnamed session reads `/rename to add a name`");
-	check(rows.some((row) => row === `   [Setting sources:]${" ".repeat(2)}User settings`) && rows.some((row) => row.startsWith("   [MCP servers:]")), "Setting sources (not Settings) is the last row and the longest label sets the value column");
-	check(rows[rows.length - 2] === "" && rows[rows.length - 1] === "   Esc to cancel", "a blank row, then Esc to cancel three columns in, ends the card");
+	check(rows[1] === `  ${tabBarRow(TAB_BAR_TABS, "Status", plain, bold)}` && rows[2] === "", "the tab row sits directly under the rule, two columns in, followed by one blank row (Claude 2.1.332 m6d-panels rows 2-4)");
+	check(rows.slice(3, 10).map((row) => row.replace(/\] +/, "] ").trimEnd()).join("|") === "  [Version:] 0.85.1|  [Session name:] /rename to add a name|  [Session ID:] abc-123|  [Session kind:] interactive|  [cwd:] C:\\work||  [Provider:] github-copilot", "rows follow Claude's order Version, Session name, Session ID, Session kind, cwd, then a blank row; an unnamed session reads `/rename to add a name`");
+	check(rows.some((row) => row === `  [Setting sources:]${" ".repeat(2)}User settings`) && rows.some((row) => row.startsWith("  [MCP servers:]")), "Setting sources (not Settings) is the last row and the longest label sets the value column");
+	check(rows[rows.length - 2] === "" && rows[rows.length - 1] === panelHintRow(), "a blank row, then the dim italic `←/→ to switch · Esc to close` hint two columns in ends the card (2.1.332)");
 	check(!rows.some((row) => row.includes("Memory files")), "Claude's /status has no Memory files row, so pi draws none");
 	check(rows.some((row) => row.includes("0.85.1")), "the real pi VERSION constant is shown instead of Claude's own version number");
 	check(statusPanelRows({ ...data, sessionName: "my name" }, 80, plain, bold).some((row) => /] +my name$/.test(row)), "a named session shows its name in place of the hint");

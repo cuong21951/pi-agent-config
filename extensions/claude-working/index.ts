@@ -1,6 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { effortLine, effortText, supportsEffort } from "../claude-effort/index.ts";
-import { dynamic, isAbort } from "../claude-tools/rows.ts";
+import { dynamic, isAbort, isRejected } from "../claude-tools/rows.ts";
 
 // ponytail: the 186 verbs of Claude Code 2.1.261, lifted from its bundle (Clauding included).
 const VERBS = [
@@ -241,8 +241,9 @@ export function waitingRow(data: Waiting, leaves: number, now: Date = new Date()
 export type Retry = { attempt: number; maxAttempts: number; deadline: number; errorMessage: string };
 
 export function retryLine(retry: Retry, now: number, width: number): string {
-	const wait = elapsed(Math.max(0, Math.ceil((retry.deadline - now) / 1000)) * 1000);
-	const tail = ` · Retrying in ${wait} · attempt ${retry.attempt}/${retry.maxAttempts}`;
+	const seconds = Math.max(0, Math.ceil((retry.deadline - now) / 1000));
+	const wait = seconds === 0 ? "retrying…" : `retrying in ${elapsed(seconds * 1000)}`;
+	const tail = ` · ${wait} · attempt ${retry.attempt}/${retry.maxAttempts}`;
 	const room = Math.max(10, width - 2 - tail.length - 2);
 	const label = retry.attempt < Math.min(3, retry.maxAttempts) ? "API error" : retry.errorMessage.length > room ? `${retry.errorMessage.slice(0, room - 1)}…` : retry.errorMessage;
 	return `${fg(STALL_RED)}✻ ${label}${RESET_FG}${fg(STATUS_GREY)}${tail}${RESET_FG}`;
@@ -280,6 +281,30 @@ type Message = { role?: string; stopReason?: string; errorMessage?: string; cont
 // ponytail: Claude prints no "✻ … · done" line after an interrupt (measured 2026-09-05).
 export function interrupted(messages: Message[] = []): boolean {
 	return messages.some((m) => m.stopReason === "aborted" || isAbort(m.errorMessage) || (m.role === "toolResult" && (m.content ?? []).some((c) => c.type === "text" && isAbort(c.text))));
+}
+
+const STOP_AND_WAIT = "STOP what you are doing and wait for the user to tell you how to proceed.";
+
+export function stopped(messages: Message[] = []): boolean {
+	let ended = false;
+	for (const m of messages) {
+		if (m.role === "assistant") ended = m.stopReason === "error" || m.stopReason === "aborted";
+		if (m.role === "toolResult" && (m.content ?? []).some((c) => c.type === "text" && isRejected(c.text) && (c.text ?? "").includes(STOP_AND_WAIT))) ended = true;
+	}
+	return ended;
+}
+
+type Entry = { id?: string; type?: string; customType?: string; message?: Message };
+
+export function silentDoneIds(entries: Entry[] = []): Set<string> {
+	const ids = new Set<string>();
+	let turn: Message[] = [];
+	for (const entry of entries) {
+		if (entry.message?.role === "user") turn = [];
+		if (entry.message) turn.push(entry.message);
+		if (entry.customType === "claude-working-done" && entry.id !== undefined && stopped(turn)) ids.add(entry.id);
+	}
+	return ids;
 }
 
 export default function claudeWorking(pi: ExtensionAPI) {
@@ -352,7 +377,9 @@ export default function claudeWorking(pi: ExtensionAPI) {
 	pi.on("ui_prompt_end", (event) => {
 		if (event.kind === "custom") dialogOpen = false;
 	});
+	let silentDones = new Set<string>();
 	pi.on("session_start", (event, ctx) => {
+		silentDones = silentDoneIds(ctx.sessionManager?.getEntries() as Entry[] | undefined);
 		effortShown = effortText(ctx.thinkingLevel ?? "off", ctx.model?.id);
 		effortUntil = event.reason === "startup" && effortShown !== null ? Date.now() + EFFORT_NOTICE_MS : 0;
 		setTimeout(() => requestRender(), EFFORT_NOTICE_MS).unref?.();
@@ -465,6 +492,7 @@ export default function claudeWorking(pi: ExtensionAPI) {
 
 	let latestDone = 0;
 	pi.registerEntryRenderer("claude-working-done", (entry, _options, theme) => {
+		if (entry.id !== undefined && silentDones.has(entry.id)) return undefined;
 		const data = entry.data as { verb: string; ms: number; at: number };
 		latestDone = Math.max(latestDone, data.at);
 		return dynamic(() => [doneLine(data.verb, data.ms, new Date(data.at), new Date(), data.at === latestDone ? runningShells() : 0)]);
@@ -494,7 +522,7 @@ export default function claudeWorking(pi: ExtensionAPI) {
 			}
 		}
 		settled = true;
-		if (!ctx.hasUI || interrupted(lastRun)) return;
+		if (!ctx.hasUI || interrupted(lastRun) || stopped(lastRun)) return;
 		pi.appendEntry("claude-working-done", { verb, ms: Date.now() - started, at: Date.now() });
 	});
 }
@@ -550,6 +578,9 @@ if (process.env.CLAUDE_WORKING_SELFTEST) {
 	delete (globalThis as Record<symbol, unknown>)[Symbol.for("pi-subagents:manager")];
 	check(pastTense("Shimmying") === "Shimmied" && pastTense("Sautéing") === "Sautéed" && pastTense("Dilly-dallying") === "Dilly-dallied" && pastTense("Thinking") === "Thought", "past tense: measured Shimmied and Sautéed, -ying to -ied");
 	check(interrupted([{ role: "assistant", stopReason: "aborted" }]) && interrupted([{ role: "assistant", stopReason: "error", errorMessage: "This operation was aborted" }]) && interrupted([{ role: "toolResult", content: [{ type: "text", text: "Command aborted" }] }]) && !interrupted([{ role: "assistant", stopReason: "error", errorMessage: "boom" }]) && !interrupted(), "interrupt detected from an aborted reply, an abort error or an aborted tool");
+	const declinedReply = { role: "toolResult", content: [{ type: "text", text: "The user doesn't want to proceed with this tool use. The tool use was rejected. STOP what you are doing and wait for the user to tell you how to proceed." }] };
+	check(stopped([{ role: "assistant", stopReason: "error", errorMessage: "400 boom" }]) && stopped([declinedReply]) && !stopped([declinedReply, { role: "assistant", stopReason: "stop" }]) && !stopped([{ role: "toolResult", content: [{ type: "text", text: "The user doesn't want to proceed with this tool use. To tell you how to proceed, the user said: no" }] }]) && !stopped(), "no done line after a failed reply or a refused call that stops the turn (error-replay, m2-permission-decline); a refusal with a reason lets the turn go on");
+	check([...silentDoneIds([{ id: "u1", message: { role: "user" } }, { id: "a1", message: { role: "assistant", stopReason: "error" } }, { id: "d1", customType: "claude-working-done" }, { id: "u2", message: { role: "user" } }, { id: "a2", message: { role: "assistant", stopReason: "stop" } }, { id: "d2", customType: "claude-working-done" }])].join() === "d1", "a replayed session hides the done line of a turn that stopped (error-replay)");
 	check(pickVerb("Swirling") !== "Swirling", "verb changes between turns");
 	const handlers: Record<string, (event: unknown, ctx: unknown) => void> = {};
 	const done: unknown[] = [];
@@ -564,6 +595,7 @@ if (process.env.CLAUDE_WORKING_SELFTEST) {
 	} as unknown as ExtensionAPI);
 	const ctx = {
 		hasUI: true,
+		sessionManager: { getEntries: () => [] },
 		thinkingLevel: "high",
 		model: { id: "claude-opus-5" },
 		ui: {
@@ -626,9 +658,9 @@ if (process.env.CLAUDE_WORKING_SELFTEST) {
 	check((done[1] as { ms: number }).ms >= 25 && Math.abs((done[1] as { ms: number }).ms - (Date.now() - startedAt)) < 20, "the done line's elapsed spans the whole wait, timed from the ORIGINAL prompt, not reset at the follow-up agent_start");
 	delete (globalThis as Record<symbol, unknown>)[registryKey];
 	const retrying: Retry = { attempt: 1, maxAttempts: 10, deadline: 10_500, errorMessage: "503 Service Unavailable" };
-	check(visible(retryLine(retrying, 10_000, 132)) === "✻ API error · Retrying in 1s · attempt 1/10", "retry row replaces the spinner: Claude 2.1.280's \"✻ API error · Retrying in 1s · attempt 1/10\"");
-	check(visible(retryLine(retrying, 11_000, 132)).includes("Retrying in 0s") && retryLine(retrying, 10_000, 132).startsWith(fg(STALL_RED)), "the countdown rounds up and stops at 0s; glyph and label are red");
-	check(visible(retryLine({ ...retrying, attempt: 3, maxAttempts: 3 }, 10_000, 132)).startsWith("✻ 503 Service Unavailable · Retrying"), "from attempt min(3, max) the label is the error itself");
+	check(visible(retryLine(retrying, 10_000, 132)) === "✻ API error · retrying in 1s · attempt 1/10", "retry row replaces the spinner: Claude 2.1.332's \"✻ API error · retrying in 1s · attempt 1/10\"");
+	check(visible(retryLine(retrying, 11_000, 132)).includes(" · retrying… · ") && retryLine(retrying, 10_000, 132).startsWith(fg(STALL_RED)), "the countdown rounds up and reads retrying… from 0s; glyph and label are red");
+	check(visible(retryLine({ ...retrying, attempt: 3, maxAttempts: 3 }, 10_000, 132)).startsWith("✻ 503 Service Unavailable · retrying"), "from attempt min(3, max) the label is the error itself");
 	check(visible(retryLine({ ...retrying, attempt: 3, maxAttempts: 3, errorMessage: "x".repeat(200) }, 10_000, 80)).length <= 80, "a long error is cut to fit the row");
 	console.log(line("Vibing", { ...base, elapsedMs: 225_000, tokens: 5600 }));
 }

@@ -29,16 +29,22 @@ const DOWN = "\x1b[B";
   const line = fleetRowLine(row, 15, 2, 132, plain);
   assert.equal(line, `  ◯ general-purpose  Say ok${" ".repeat(101)}3s`);
   assert.equal(line.length, 130);
-  assert.equal(fleetRowLine(row, 15, 2, 132, tagged), `<muted>  </><muted>◯ </><muted>general-purpose</>  <muted>Say ok</>${" ".repeat(101)}<muted>3s</>`);
+  assert.equal(fleetRowLine(row, 15, 2, 132, tagged), `  <muted>◯ </><muted>general-purpose</>  <muted>Say ok</>${" ".repeat(101)}<muted>3s</>`);
   assert.equal(fleetMainLine(false, true, 0, 132, tagged), "<b>  ● main</b>");
   console.log("PASS: a running agent row is Claude 2.1.280's measured \"  ◯ general-purpose  Say ok … 3s\": all dim 999999, elapsed right-aligned two columns in, under a bold \"  ● main\"");
 }
 
 {
   const selected = fleetRowLine({ selected: true, viewed: false, name: "Explore", named: false, description: "Find it", status: "1m 5s · ↓ 12.3k tokens" }, 7, 22, 80, tagged);
-  assert.ok(selected.startsWith("❯ ◯ Explore  Find it") && !selected.includes("<muted>"));
+  assert.ok(selected.startsWith("<mdCode>❯ </><mdCode>◯ </><mdCode>Explore</>  <mdCode>Find it</>") && !selected.includes("<muted>"));
+  const viewedSelected = fleetRowLine({ selected: true, viewed: true, name: "Explore", named: false, description: "Find it", status: "1m 5s" }, 7, 5, 80, tagged);
+  assert.ok(viewedSelected.startsWith("<mdCode>❯ </><b><mdCode>● </></b><b><mdCode>Explore</></b>  <b><mdCode>Find it</></b>") && viewedSelected.endsWith("<b>1m 5s</b>"));
+  assert.ok(fleetRowLine({ selected: false, viewed: true, bulletRole: "borderAccent", name: "Explore", named: false, description: "Find it", status: "1m 5s" }, 7, 5, 80, tagged).startsWith("  <b><borderAccent>● </></b><b>Explore</b>  <b>Find it</b>"));
+  assert.ok(fleetRowLine({ selected: false, viewed: true, listActive: true, name: "Explore", named: false, description: "Find it", status: "1m 5s" }, 7, 5, 80, tagged).startsWith("  <b>● </b><b>Explore</b>"));
+  assert.equal(fleetMainLine(true, true, 0, 40, tagged), "<mdCode>❯ </><b><mdCode>● main</></b>");
+  assert.equal(fleetMainLine(true, false, 0, 40, tagged), "<mdCode>❯ </><mdCode>◯ main</>");
   const failed = fleetRowLine({ selected: false, viewed: false, bulletRole: "error", name: "Explore", named: true, description: "Find it", status: "4s" }, 7, 2, 80, tagged);
-  assert.ok(failed.startsWith("<muted>  </><error>◯ </>Explore  <muted>Find it</>"));
+  assert.ok(failed.startsWith("  <error>◯ </>Explore  <muted>Find it</>"));
   assert.equal(fleetMainLine(true, false, 2, 40, plain), `❯ ◯ main${" ".repeat(22)}↑ 2 more`);
   console.log("PASS: selection is a ❯ pointer with the row undimmed; a failed agent's ◯ is red; a named agent's name is undimmed; hidden rows above read \"↑ N more\" on the main row (Claude's f4/p4 rows)");
 }
@@ -49,6 +55,21 @@ const DOWN = "\x1b[B";
   assert.equal(formatFleetTokens(1200, "↑"), "↑ 1.2k tokens");
   assert.deepEqual([fleetWindow(0, 3), fleetWindow(7, 9), fleetWindow(2, 9)], [{ start: 0, end: 3 }, { start: 3, end: 8 }, { start: 0, end: 5 }]);
   console.log("PASS: elapsed is Claude's Gt (floored seconds under a minute, then rounded m/h/d), tokens are Ts compact lower-case, five rows shown around the focus");
+}
+
+{
+  const now = Date.now();
+  const session = { messages: [{ role: "assistant", usage: { input: 10, output: 5, cacheRead: 0, cacheWrite: 0 } }] };
+  const stopped: Record<string, unknown> = { id: "s", type: "general-purpose", description: "Long sleeper", toolUses: 0, startedAt: now - 2000, completedAt: now, lifetimeUsage: { input: 10, output: 5, cacheWrite: 0 }, isBackground: true, status: "running", session };
+  const fleet = new FleetList({ listAgents: () => [stopped], abort: () => {} } as never, new Map());
+  fleet.setUICtx({ setWidget() {}, onTerminalInput: () => () => {}, getEditorText: () => "", notify() {}, custom: async () => undefined } as never);
+  fleet.lines(100, plain);
+  stopped.status = "stopped";
+  stopped.session = undefined;
+  const row = fleet.lines(100, plain)[2];
+  assert.ok(row.startsWith("  ◯ general-purpose  Long sleeper") && row.endsWith("   stopped · 2s · ↓ 15 tokens"), row);
+  fleet.dispose();
+  console.log("PASS: a stopped background agent keeps its last context count after its session is gone and reads \"stopped · 2s · ↓ 15 tokens\" right-aligned (m6g-stop, Claude 2.1.332)");
 }
 
 {
@@ -77,15 +98,15 @@ const DOWN = "\x1b[B";
   assert.equal(fleet.hint(plain), "↑/↓ to select");
   assert.equal(fleet.lines(100, plain)[1], "❯ ● main");
   handler(DOWN);
-  assert.equal(fleet.hint(plain), "Enter to view · x to stop");
+  assert.equal(fleet.hint(plain), "enter to view · x to stop");
   assert.ok(fleet.lines(100, plain)[2].startsWith("❯ ◯ general-purpose"));
   handler("x");
   assert.deepEqual(aborted, ["run"]);
   handler(DOWN);
-  assert.equal(fleet.hint(plain), "Enter to view · x to clear");
+  assert.equal(fleet.hint(plain), "enter to view · x to clear");
   handler("x");
   assert.equal(fleet.lines(100, plain).length, 3);
-  assert.equal(fleet.hint(plain), "Enter to view · x to stop");
+  assert.equal(fleet.hint(plain), "enter to view · x to stop");
   handler("\x1b");
   assert.equal(fleet.hint(plain), undefined);
   fleet.dispose();
@@ -110,7 +131,7 @@ const DOWN = "\x1b[B";
   assert.ok(fleet.lines(132, plain)[2].startsWith("❯ ● general-purpose  Check files"));
   assert.deepEqual({ ...fleet.agentView(), startedAt: 0 }, { id: "a1", label: "Check files", name: "general-purpose", color: "#66cccc", running: true, startedAt: 0, tokens: 5 });
   handler("\x1b[A");
-  assert.equal(fleet.hint(plain), "↑/↓ to select · Enter to view");
+  assert.equal(fleet.hint(plain), "↑/↓ to select · enter to view");
   assert.equal(fleet.lines(132, plain)[1], "❯ ◯ main");
   handler("\r");
   assert.deepEqual(calls, ["show:1", "hide"]);
@@ -175,12 +196,10 @@ const DOWN = "\x1b[B";
   assert.equal(contract.notificationSummaryVerb({ status: "aborted", turnLimit: 3 }), "stopped at its 3-turn limit (partial result; SendMessage to task-id to continue)");
   assert.equal(contract.notificationSummaryVerb({ status: "error", error: "boom" }), "failed: boom");
   assert.equal(contract.notificationSummaryVerb({ status: "stopped" }), "was stopped by user");
-  const stopping = { isBackground: true, status: "stopped", notifiedEarly: true };
-  assert.equal(contract.stillRunningInBackground(stopping), true);
-  assert.equal(contract.stillRunningInBackground({ ...stopping, notificationSent: true }), false);
+  assert.equal(contract.stillRunningInBackground({ isBackground: true, status: "stopped" }), false);
   assert.equal(contract.stillRunningInBackground({ isBackground: true, status: "running" }), true);
   assert.equal(contract.stillRunningInBackground({ isBackground: true, status: "completed" }), false);
-  console.log("PASS: a stopped background run counts as running until its notification is sent, not until its run unwinds (m6g-stop, suite run 2 of 2026-10-05: the notification's turn settled before the killed bash had unwound and pi stayed on \"Waiting for 1 background agent to finish\" for 270 s where Claude 2.1.289 drew the done line)");
+  console.log("PASS: a stopped background run no longer counts as running (m6g-stop, d1 run of 2026-11-29: Claude 2.1.332 draws the done line when the turn ends after TaskStop, then the stop notification starts its own turn; 2.1.289 held the waiting line until that notification was sent)");
   const placed = contract.placeNotifications([{ role: "toolResult", content: [{ type: "text", text: "launched" }] }, { role: "custom", customType: "subagent-notification", content: [{ type: "text", text: "n1" }] }, { role: "assistant", content: [] }, { role: "custom", customType: "subagent-notification", content: [{ type: "text", text: "n2" }] }, { role: "custom", customType: "subagent-notification", content: [{ type: "text", text: "n3" }] }]);
   assert.deepEqual(placed.map((m: { content: { text: string }[] }) => m.content.map((b) => b.text)), [["launched", "n1"], [], ["n2", "n3"]]);
   console.log("PASS: the concurrency refusal, the turn-limit note and summary verbs are Claude 2.1.283's (bundle lLn/g6e/brt); a notification ready inside a tool round joins the last tool_result, notifications ready together share one user message (m6g-types)");
@@ -197,6 +216,17 @@ const DOWN = "\x1b[B";
   assert.equal(together.get("c"), alone.get("a"));
   assert.equal(contract.forkLaunchResult([{ id: "w", name: "Workflow" }], "w").get("w"), "This call started a fork, and that fork is you. The call's other work and its result belong to the parent.");
   assert.ok(contract.messageQueued("x").endsWith("at its next tool round. If it finishes first, it is resumed with the message and notifies again, so wait for that notification before resending."));
+  assert.equal(contract.messageQueued("x", true), "Message queued for delivery to x at its next tool round. Sending this moved nothing it is running to the background just now, so the message waits for that round unless something moves sooner. If it finishes first, it is resumed with the message and notifies again, so wait for that notification before resending.");
+  assert.equal(contract.coordinatorMessage("hi"), "The coordinator sent a message while you were working:\nhi\n\nAddress this before completing your current task.");
+  const named = new Set(["Agent"]);
+  const toolRun = { session: { messages: [{ role: "assistant", content: [{ type: "toolCall", name: "bash" }, { type: "toolCall", name: "Agent" }, { type: "toolCall", name: "find" }, { type: "toolCall", name: "bash" }] }] } };
+  assert.deepEqual(contract.toolsUsedBefore([toolRun], named), ["Bash", "Glob"]);
+  assert.deepEqual(contract.toolsUsedBefore([toolRun], new Set(["Bash", "Glob", "Agent"])), []);
+  assert.equal(contract.toolsUsedReminder(["Bash"]), "<system-reminder>\n<tools-used-before-summary>Bash</tools-used-before-summary>\n</system-reminder>\n");
+  assert.ok(contract.formatHandBack({ id: "a1", description: "d", status: "completed", result: "r", toolUses: 1, startedAt: 0, completedAt: 1 }, "Explore", ["Bash", "Glob"]).startsWith("  <tools-used-before-summary>Bash, Glob</tools-used-before-summary>\n  \n[Subagent hand-back]"));
+  const refusedTheme = { fg: (_role: string, text: string) => text, bold: (text: string) => text };
+  assert.deepEqual(contract.refusedGroupLines([{ description: "First sleeper", failed: false }, { description: "Second sleeper", failed: true }], refusedTheme), ["● 1 of 2 agents finished", "   ├ First sleeper", "   └ Second sleeper", "     ⎿  Failed"]);
+  assert.equal(contract.refusedGroupLines([{ description: "a", failed: false }, { description: "b", failed: false }], refusedTheme)[0], "● 2 agents finished");
   const effort = (name: "Agent" | "AgentNoFork") => contract.CLAUDE_TOOLS[name].input_schema.properties.effort;
   assert.deepEqual(effort("Agent").enum, ["low", "medium", "high", "xhigh", "max"]);
   assert.ok(effort("Agent").description.endsWith(' Ignored for subagent_type: "fork": a fork runs at your own effort.') && !effort("AgentNoFork").description.includes("fork"));

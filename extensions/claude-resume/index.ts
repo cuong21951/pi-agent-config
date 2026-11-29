@@ -13,7 +13,6 @@ import {
 	modalRule,
 	projectHeaderRow,
 	scopeHint,
-	scopeSwitchHintRow,
 	searchBoxRows,
 	titleRow,
 	visibleEntryCount,
@@ -69,8 +68,8 @@ function resumeComponent(
 		render(width: number): string[] {
 			const matches = filtered();
 			const now = Date.now();
-			const fit = (text: string) => truncateToWidth(text, Math.max(1, width - 5), "…").replaceAll("\x1b[0m", "");
-			const head: string[] = [modalRule(width), titleRow(), ...searchBoxRows(query, width - 6, paint)];
+			const fit = (text: string) => truncateToWidth(text, Math.max(1, width - 4), "…").replaceAll("\x1b[0m", "");
+			const head: string[] = [modalRule(width), titleRow(), ...searchBoxRows(query, width - 4, paint)];
 			if (scope === "project") head.push(projectHeaderRow(projectLabel(cwd), paint));
 			head.push("");
 			const foot = ["", ...footerRows(fit(scopeHint(scope, matches.length > 0)), paint)];
@@ -79,8 +78,7 @@ function resumeComponent(
 			top = windowStart(top, selected, visible);
 			const list: string[] = [];
 			if (matches.length === 0) {
-				list.push(emptyRow(paint));
-				if (scope === "project") list.push(scopeSwitchHintRow(paint));
+				list.push(emptyRow(scope, query, paint));
 			}
 			matches.slice(top, top + visible).forEach((entry, i) => {
 				if (i > 0) list.push("");

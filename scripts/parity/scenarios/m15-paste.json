@@ -3,7 +3,7 @@
  "rows": 30,
  "steps": [
   {
-   "until": "ready[\\s\\S]*\u273b \\S+ for [^\\n]*\u00b7 done",
+   "until": "ready[\\s\\S]*\u273b \\S+ for [^\\n]*\u00b7 done[\\s\\S]*ctx \\d+%",
    "timeout": 60
   },
   {

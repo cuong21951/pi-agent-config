@@ -28,7 +28,7 @@ export function dialogPad(lastLine: string | undefined): number {
 }
 
 export function resolvePad(dialogOpen: boolean, lastLine: string | undefined, rows: number, used: number, floor: number = 0): number {
-	return dialogOpen ? dialogPad(lastLine) : padRows(rows, used, floor);
+	return dialogOpen ? Math.max(dialogPad(lastLine), padRows(rows, used)) : padRows(rows, used, floor);
 }
 
 export function inlineDialog(dialogOpen: boolean, modalOpen: boolean): boolean {
@@ -37,34 +37,17 @@ export function inlineDialog(dialogOpen: boolean, modalOpen: boolean): boolean {
 
 export const MODAL_EVENT = "claude-modes:modal";
 
-type StackEntry = { basis?: number | "auto"; grow?: number; shrink?: number };
-
-export function fullscreenStack(inline: boolean): [StackEntry, StackEntry] {
-	return inline ? [{ basis: "auto", grow: 0 }, { shrink: 0 }] : [{ basis: 0, grow: 1 }, { shrink: 1 }];
-}
-
-function dockFullscreen(inline: boolean): void {
-	const entries = (globalThis as { __claudeViewport?: { root: { entries: StackEntry[] } } }).__claudeViewport?.root.entries;
-	if (!entries) return;
-	const [transcript, dock] = fullscreenStack(inline);
-	Object.assign(entries[0], transcript);
-	Object.assign(entries[1], dock);
-}
-
 export default function (pi: ExtensionAPI) {
 	let dialogOpen = false;
 	let modalOpen = false;
 	pi.events.on(MODAL_EVENT, (open) => {
 		modalOpen = open === true;
-		dockFullscreen(inlineDialog(dialogOpen, modalOpen));
 	});
 	pi.on("ui_prompt_start", (event) => {
 		if (event.kind === "custom") dialogOpen = true;
-		dockFullscreen(inlineDialog(dialogOpen, modalOpen));
 	});
 	pi.on("ui_prompt_end", (event) => {
 		if (event.kind === "custom") dialogOpen = false;
-		dockFullscreen(inlineDialog(dialogOpen, modalOpen));
 	});
 	pi.on("session_start", (_event, ctx) => {
 		if (!ctx.hasUI) return;
@@ -80,7 +63,8 @@ export default function (pi: ExtensionAPI) {
 						measuring = true;
 						try {
 							const above = tui.render(width);
-							return Array<string>(dialogPad(lineBeforeDialog(above))).fill("");
+							const used = tui.mode === "regular" ? above.length : tui.terminal.rows;
+							return Array<string>(resolvePad(true, lineBeforeDialog(above), tui.terminal.rows, used)).fill("");
 						} finally {
 							measuring = false;
 						}
@@ -128,12 +112,11 @@ if (process.env.CLAUDE_BOTTOM_INPUT_SELFTEST) {
 	);
 	check(lineBeforeDialog(["a", "b", "c"]) === undefined, "no rule found (not mid-dialog) yields no line to pad against");
 	check(lineBeforeDialog(["─".repeat(80), "next"]) === undefined, "a rule with nothing above it (an empty transcript) yields no line either");
-	check(resolvePad(true, undefined, 40, 12, 30) === 0 && resolvePad(true, "text", 40, 12, 30) === 1, "a blocking dialog pads by what's already on the last row, not the whole screen");
+	check(resolvePad(true, undefined, 40, 12, 30) === 28 && resolvePad(true, "text", 40, 12, 30) === 28, "a blocking dialog pins to the bottom rows: the pad is every row the transcript and dialog leave free (Claude 2.1.332: the dialog's last row is the screen's last row)");
+	check(resolvePad(true, "text", 20, 20) === 1 && resolvePad(true, undefined, 20, 20) === 0 && resolvePad(true, "text", 20, 26) === 1, "once transcript and dialog fill the screen the pad falls back to what the last transcript row needs, like Claude's tall transcript (measured c-tall-*: one blank row before the tool box, none after Thought for)");
 	check(resolvePad(false, "text", 40, 12, 30) === padRows(40, 12, 30), "no dialog falls back to the usual bottom-anchored pad");
-	check(inlineDialog(true, false), "a permission or question dialog sits under the transcript");
+	check(inlineDialog(true, false), "a permission or question dialog is pinned by the pad");
 	check(!inlineDialog(true, true), "a plan-mode modal keeps the bottom-anchored pad, like Claude's modal pane");
 	check(!inlineDialog(false, false), "no dialog, no dialog pad");
-	check(fullscreenStack(true)[0].basis === "auto" && fullscreenStack(true)[0].grow === 0 && fullscreenStack(true)[1].shrink === 0, "fullscreen: under a dialog the transcript takes only its own rows and the dock keeps all of its rows, so the dialog sits right below the transcript (Claude 2.1.283)");
-	check(fullscreenStack(false)[0].basis === 0 && fullscreenStack(false)[0].grow === 1 && fullscreenStack(false)[1].shrink === 1, "fullscreen: without a dialog the transcript fills the pane and the prompt stays on the bottom rows");
 	console.log("\nAll claude-bottom-input checks passed.");
 }

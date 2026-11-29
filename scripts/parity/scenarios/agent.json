@@ -8,7 +8,7 @@
     {"until": "(?m)^  ↑/↓ to select *$", "timeout": 5},
     {"sleep": 0.3}, {"snap": "select-main"},
     {"keys": "\u001b[B"},
-    {"until": "Enter to view · x to stop", "timeout": 5},
+    {"until": "enter to view · x to stop", "timeout": 5},
     {"sleep": 0.3}, {"snap": "select-agent"},
     {"keys": "\u001b"},
     {"until": "\\(shift\\+tab to cycle\\)", "timeout": 5},

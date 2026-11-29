@@ -159,6 +159,7 @@ const POINTER = "❯ ";
 const NO_POINTER = "  ";
 const NAME_GAP = 2;
 const MIN_DESCRIPTION_WIDTH = 10;
+const SOURCE_TAG = /^\[[upt]\] /;
 
 function paintMatches(text: string, query: string, selected: boolean, contiguousOnly: boolean): string {
 	const [on, off] = selected ? [BOLD, NOT_BOLD] : [DEFAULT_FG + BOLD, NOT_BOLD + UNSELECTED];
@@ -184,7 +185,8 @@ function wrapDescription(text: string, width: number): string[] {
 	return [first, clip(text.slice(first.length).trimStart(), width, "…")];
 }
 
-export function menuRow(item: { value: string }, selected: boolean, width: number, description: string | undefined, nameColumn: number, typed: string): string[] {
+export function menuRow(item: { value: string }, selected: boolean, width: number, tagged: string | undefined, nameColumn: number, typed: string): string[] {
+	const description = tagged?.replace(SOURCE_TAG, "");
 	const color = selected ? SELECTED : UNSELECTED;
 	const query = typed.slice(1).toLowerCase();
 	const columnWidth = Math.max(1, Math.min(nameColumn, width - INDENT.length - 4));
@@ -250,9 +252,9 @@ if (process.env.CLAUDE_SLASH_MENU_SELFTEST) {
 		{ name: "login", description: "Configure provider authentication" },
 		{ name: "logout", description: "Remove provider authentication" },
 		{ name: "new", description: "Start a new session" },
-		{ name: "clear", description: "Start a new session with empty context; previous session stays on disk (resumable with /resume)" },
+		{ name: "clear", description: "Start a new session with empty context; loops carry over, and the old one stays in /resume" },
 		{ name: "compact", description: "Manually compact the session context" },
-		{ name: "resume", description: "Resume a previous conversation" },
+		{ name: "resume", description: "Resume a previous session" },
 		{ name: "reload", description: "Reload keybindings, extensions, skills, prompts, themes, and context files" },
 		{ name: "quit", description: "Quit pi" },
 		{
@@ -321,8 +323,8 @@ if (process.env.CLAUDE_SLASH_MENU_SELFTEST) {
 		"the selected row is 99ccff with the typed text bold, description wrapped under column 32 and ending two columns short of the terminal's 132 (Claude 2.1.310 draws a two-column pointer gutter inside the 32-column name lane, '/show'; the list itself is drawn 130 wide, inside claude-input's prompt)",
 	);
 	check(
-		same(menuRow({ value: "resume" }, false, 130, "Resume a previous conversation", 30, "/resme"), [
-			`${UNSELECTED}  ${NO_POINTER}/${DEFAULT_FG}${BOLD}res${NOT_BOLD}${UNSELECTED}u${DEFAULT_FG}${BOLD}me${NOT_BOLD}${UNSELECTED}${" ".repeat(21)}Resume a previous conversation${DEFAULT_FG}`,
+		same(menuRow({ value: "resume" }, false, 130, "Resume a previous session", 30, "/resme"), [
+			`${UNSELECTED}  ${NO_POINTER}/${DEFAULT_FG}${BOLD}res${NOT_BOLD}${UNSELECTED}u${DEFAULT_FG}${BOLD}me${NOT_BOLD}${UNSELECTED}${" ".repeat(21)}Resume a previous session${DEFAULT_FG}`,
 		]),
 		"an unselected row is 999999 with its matched characters bold in the default colour (Claude 2.1.310, '/resme'; a row without the pointer keeps a blank two-column gutter)",
 	);
@@ -334,6 +336,7 @@ if (process.env.CLAUDE_SLASH_MENU_SELFTEST) {
 		]),
 		"an unselected row bolds the typed text inside its description (Claude 2.1.283, '/show' on /artifact-diagramming)",
 	);
+	check(same(menuRow({ value: "help" }, false, 130, "[u] Show help", 30, "/"), [`${UNSELECTED}  ${NO_POINTER}/help${" ".repeat(23)}Show help${DEFAULT_FG}`]), "pi's own [u] source tag on a user extension command is not drawn: Claude's menu has no source tags (slash-skill prefix-menu: /help)");
 	check(same(menuRow({ value: "clear" }, false, 130, undefined, 30, "/"), [`${UNSELECTED}  ${NO_POINTER}/clear${DEFAULT_FG}`]), "a bare slash bolds nothing, and a row without a description is the name alone");
 	const EXPLAIN = "Explain a solution, bug, design or concept the Feynman way — one concrete picture carried all the way through, the tempting wrong answers and why they fail, no jargon without a plain-word twin, an honest section at the end";
 	check(

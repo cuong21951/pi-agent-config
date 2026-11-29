@@ -74,6 +74,12 @@
 // 21. a markdown link's text draws in the named ANSI-16 colour brightblue (SGR 94) in Claude Code
 //     2.1.280, not a truecolour RGB (measured 2026-09-23 per-character); pi's mdLink theme colour
 //     resolves to a 256-colour SGR, so the link formatter now emits the literal SGR 94 escape instead.
+//     Claude Code 2.1.332 draws that colour (with an OSC 8 hyperlink) only when the terminal supports
+//     hyperlinks; otherwise the link is plain default-coloured text followed by plain " (url)" (measured
+//     2026-11-29), so the colour is applied only on the hyperlink branch and the url suffix is unstyled.
+//     A scroll view that is scrolled up and re-laid-out at a new width keeps the text at its top row,
+//     not its row number: Claude Code 2.1.332 lands on the row holding the same word count of text
+//     (measured 2026-11-29 on three resizes), so claude-scroll gets a hook before updateLayout.
 // 22. word wrap follows Ink's wrap-ansi with trim:false, which Claude Code 2.1.280 renders every text
 //     through: a row after one that is exactly full starts with a space, so it holds one column less
 //     (the space itself never shows). Measured 2026-09-23: 26 of 27 captured paragraphs match that rule,
@@ -179,6 +185,22 @@ const EDITS = [
 		"link:text=>`\u001b[94m${text}\u001b[39m`,linkUrl:",
 	],
 	[
+		"styledLink=this.theme.link(this.theme.underline(linkText));if(getCapabilities().hyperlinks)",
+		"styledLink=getCapabilities().hyperlinks?this.theme.link(this.theme.underline(linkText)):linkText;if(getCapabilities().hyperlinks)",
+	],
+	[
+		"linkUrl:text=>theme.fg(\"mdLinkUrl\",text),code:",
+		"linkUrl:text=>text,code:",
+	],
+	[
+		"{let previousScrollTop=node.state.scrollTop,contentWidth=",
+		"{node.state.onLayoutHeight?.(height);let previousScrollTop=node.state.scrollTop,contentWidth=",
+	],
+	[
+		"contentHeight=childBox.rect.height,viewportHeight=height===void 0?contentHeight:Math.max(0,Math.floor(height));node.state.updateLayout(contentHeight,viewportHeight,context.requestRender)",
+		"contentHeight=childBox.rect.height,viewportHeight=height===void 0?contentHeight:Math.max(0,Math.floor(height));globalThis.__claudeResizeAnchor?.(node.state,contentWidth,renderCached(context,node.component,contentWidth));node.state.updateLayout(contentHeight,viewportHeight,context.requestRender)",
+	],
+	[
 		'function generateDiffString(oldContent,newContent,contextLines=4){let parts=diffLines(oldContent,newContent),output=[],oldLines=oldContent.split(`\n`),newLines=newContent.split(`\n`),maxLineNum=Math.max(oldLines.length,newLines.length),lineNumWidth=String(maxLineNum).length,oldLineNum=1,newLineNum=1,lastWasChange=!1,firstChangedLine;for(let i=0;i<parts.length;i++){let part=parts[i],raw=part.value.split(`\n`);if(raw[raw.length-1]===""&&raw.pop(),part.added||part.removed){firstChangedLine===void 0&&(firstChangedLine=newLineNum);for(let line of raw)if(part.added){let lineNum=String(newLineNum).padStart(lineNumWidth," ");output.push(`+${lineNum} ${line}`),newLineNum++}else{let lineNum=String(oldLineNum).padStart(lineNumWidth," ");output.push(`-${lineNum} ${line}`),oldLineNum++}lastWasChange=!0}else{let nextPartIsChange=i<parts.length-1&&(parts[i+1].added||parts[i+1].removed),hasLeadingChange=lastWasChange,hasTrailingChange=nextPartIsChange;if(hasLeadingChange&&hasTrailingChange)if(raw.length<=contextLines*2)for(let line of raw){let lineNum=String(oldLineNum).padStart(lineNumWidth," ");output.push(` ${lineNum} ${line}`),oldLineNum++,newLineNum++}else{let leadingLines=raw.slice(0,contextLines),trailingLines=raw.slice(raw.length-contextLines),skippedLines=raw.length-leadingLines.length-trailingLines.length;for(let line of leadingLines){let lineNum=String(oldLineNum).padStart(lineNumWidth," ");output.push(` ${lineNum} ${line}`),oldLineNum++,newLineNum++}output.push(` ${"".padStart(lineNumWidth," ")} ...`),oldLineNum+=skippedLines,newLineNum+=skippedLines;for(let line of trailingLines){let lineNum=String(oldLineNum).padStart(lineNumWidth," ");output.push(` ${lineNum} ${line}`),oldLineNum++,newLineNum++}}else if(hasLeadingChange){let shownLines=raw.slice(0,contextLines),skippedLines=raw.length-shownLines.length;for(let line of shownLines){let lineNum=String(oldLineNum).padStart(lineNumWidth," ");output.push(` ${lineNum} ${line}`),oldLineNum++,newLineNum++}skippedLines>0&&(output.push(` ${"".padStart(lineNumWidth," ")} ...`),oldLineNum+=skippedLines,newLineNum+=skippedLines)}',
 		'function generateDiffString(oldContent,newContent,contextLines=3){oldContent=oldContent.replace(/^\\t+/gm,m=>"  ".repeat(m.length)),newContent=newContent.replace(/^\\t+/gm,m=>"  ".repeat(m.length));let parts=diffLines(oldContent,newContent),output=[],oldLines=oldContent.split(`\n`),newLines=newContent.split(`\n`),maxLineNum=Math.max(oldLines.length,newLines.length),lineNumWidth=String(maxLineNum).length,oldLineNum=1,newLineNum=1,lastWasChange=!1,firstChangedLine;for(let i=0;i<parts.length;i++){let part=parts[i],raw=part.value.split(`\n`);if(raw[raw.length-1]===""&&raw.pop(),part.added||part.removed){firstChangedLine===void 0&&(firstChangedLine=newLineNum);for(let line of raw)if(part.added){let lineNum=String(newLineNum).padStart(lineNumWidth," ");output.push(`+${lineNum} ${line}`),newLineNum++}else{let lineNum=String(oldLineNum).padStart(lineNumWidth," ");output.push(`-${lineNum} ${line}`),oldLineNum++}lastWasChange=!0}else{let nextPartIsChange=i<parts.length-1&&(parts[i+1].added||parts[i+1].removed),hasLeadingChange=lastWasChange,hasTrailingChange=nextPartIsChange;if(hasLeadingChange&&hasTrailingChange)if(raw.length<=contextLines*2)for(let line of raw){let lineNum=String(oldLineNum).padStart(lineNumWidth," ");output.push(` ${lineNum} ${line}`),oldLineNum++,newLineNum++}else{let leadingLines=raw.slice(0,contextLines),trailingLines=raw.slice(raw.length-contextLines),skippedLines=raw.length-leadingLines.length-trailingLines.length;for(let line of leadingLines){let lineNum=String(oldLineNum).padStart(lineNumWidth," ");output.push(` ${lineNum} ${line}`),oldLineNum++,newLineNum++}output.push(` ${"".padStart(lineNumWidth," ")} ...`),oldLineNum+=skippedLines,newLineNum+=skippedLines;for(let line of trailingLines){let lineNum=String(oldLineNum).padStart(lineNumWidth," ");output.push(` ${lineNum} ${line}`),oldLineNum++,newLineNum++}}else if(hasLeadingChange){let shownLines=raw.slice(0,contextLines);for(let line of shownLines){let lineNum=String(oldLineNum).padStart(lineNumWidth," ");output.push(` ${lineNum} ${line}`),oldLineNum++,newLineNum++}}',
 	],
@@ -196,7 +218,7 @@ const EDITS = [
 	],
 	[
 		'{name:"new",description:"Start a new session"},',
-		'{name:"new",description:"Start a new session"},{name:"clear",description:"Start a new session with empty context; previous session stays on disk (resumable with /resume)"},',
+		'{name:"new",description:"Start a new session"},{name:"clear",description:"Start a new session with empty context; loops carry over, and the old one stays in /resume"},',
 	],
 	[
 		'lines.push(this.renderItem(item,isSelected,width,descriptionSingleLine,primaryColumnWidth))',
@@ -236,7 +258,7 @@ const EDITS = [
 	],
 	[
 		"handleCtrlC(){let now=Date.now();now-this.lastSigintTime<500?this.shutdown():(this.clearEditor(),this.lastSigintTime=now)}handleCtrlD(){this.shutdown()}",
-		'handleCtrlC(){this.claudeExitPress("Ctrl-C",()=>this.clearEditor())}handleCtrlD(){this.claudeExitPress("Ctrl-D")}claudeExitPress(key,first){let now=Date.now();if(this.claudeExitKey!==void 0&&now-this.lastSigintTime<=800){this.shutdown();return}first?.(),this.claudeExitKey=key,this.lastSigintTime=now,clearTimeout(this.claudeExitTimer),this.claudeExitTimer=setTimeout(()=>{this.claudeExitKey=void 0,this.ui.requestRender()},800),this.ui.requestRender()}claudeFooterRows(rows,width){if(this.claudeExitKey!==void 0)return[`  ${theme.fg("muted",`Press ${this.claudeExitKey} again to exit`)}`];Date.now()<(this.editor?.claudeExpandUntil??0)&&rows.length>1&&(rows=[rows[0],`  ${theme.fg("muted","paste again to expand")}`,...rows.slice(2)]);for(let filter of globalThis.__claudeFooterRows??[])rows=filter(rows,width)??rows;return rows}',
+		'handleCtrlC(){this.claudeExitPress("Ctrl-C",()=>this.clearEditor())}handleCtrlD(){this.claudeExitPress("Ctrl-D")}claudeExitPress(key,first){let now=Date.now();if(this.claudeExitKey!==void 0&&now-this.lastSigintTime<=800){this.shutdown();return}first?.(),this.claudeExitKey=key,this.lastSigintTime=now,clearTimeout(this.claudeExitTimer),this.claudeExitTimer=setTimeout(()=>{this.claudeExitKey=void 0,this.ui.requestRender()},800),this.ui.requestRender()}claudeFooterRows(rows,width){let notice=this.claudeFooterNotice(rows);notice!==void 0&&(rows=[...rows.slice(0,1),`  ${theme.fg("muted",notice)}`,...rows.slice(2)]);for(let filter of globalThis.__claudeFooterRows??[])rows=filter(rows,width)??rows;return rows}claudeFooterNotice(rows){if(this.claudeExitKey!==void 0)return`Press ${this.claudeExitKey} again to exit`;let editor=this.editor;if(rows.length>1&&Date.now()<(editor?.claudeExpandUntil??0)){let tag=`[Pasted text #${editor.claudeExpandLast}`,text=editor.getText();if(text.includes(`${tag}]`)||text.includes(`${tag} +`))return"paste again to expand";editor.claudeExpandUntil=0}}',
 	],
 	[
 		"this.footerContainer=new Container,this.footerContainer.addChild(this.footer),",
@@ -329,11 +351,11 @@ const EDITS = [
 	],
 	[
 		'return{transcript,root:new VStack([{component:transcript,basis:0,grow:1,shrink:1,minSize:1},{component:dock,basis:"auto",grow:0,shrink:1,minSize:1}])}',
-		'return globalThis.__claudeViewport={transcript,root:root=new VStack([{component:transcript,basis:0,grow:1,shrink:1,minSize:1},{component:dock,basis:"auto",grow:0,shrink:1,minSize:1}])}',
+		'return transcript.onLayoutHeight=height=>{height!==layoutHeight&&(layoutHeight=height,aboveRows=void 0)},globalThis.__claudeViewport={transcript,root:root=new VStack([{component:transcript,basis:0,grow:1,shrink:1,minSize:1},{component:dock,basis:"auto",grow:0,shrink:1,minSize:1}])}',
 	],
 	[
 		'function createChatViewport(options){let transcript=new ScrollView(options.document,{follow:"end",',
-		'function createChatViewport(options){let above=new Container,fillRows=0,aboveRows,root,rows=width=>{if(aboveRows?.width===width)return aboveRows.lines;fillRows=0;let lines=above.render(width),viewportHeight=transcript.viewportHeight;fillRows=root.entries[0].grow?Math.max(0,viewportHeight+1-lines.length):0,fillRows&&(lines=above.render(width));queueMicrotask(()=>{aboveRows=void 0,transcript.viewportHeight!==viewportHeight&&transcript.requestRenderCallback?.()});return(aboveRows={width,lines}).lines};above.addChild(options.document),above.addChild({render:()=>Array(fillRows).fill(""),invalidate(){}});for(let component of[options.pendingMessages,options.status,...options.widgetsAbove===void 0?[]:[options.widgetsAbove]])above.addChild(component);let content={render:width=>rows(width).slice(0,-1),handleMouse:event=>above.handleMouse(event),invalidate:()=>above.invalidate()},margin={render:width=>rows(width).slice(-1),invalidate(){}},transcript=new ScrollView(content,{follow:"end",',
+		'function createChatViewport(options){let above=new Container,fillRows=0,aboveRows,root,layoutHeight,rows=width=>{if(aboveRows?.width===width)return aboveRows.lines;fillRows=0;let lines=above.render(width),viewportHeight=layoutHeight??transcript.viewportHeight;fillRows=root.entries[0].grow?Math.max(0,viewportHeight+1-lines.length):0,fillRows&&(lines=above.render(width));queueMicrotask(()=>{aboveRows=void 0,transcript.viewportHeight!==viewportHeight&&transcript.requestRenderCallback?.()});return(aboveRows={width,lines}).lines};above.addChild(options.document),above.addChild({render:()=>Array(fillRows).fill(""),invalidate(){}});for(let component of[options.pendingMessages,options.status,...options.widgetsAbove===void 0?[]:[options.widgetsAbove]])above.addChild(component);let content={render:width=>rows(width).slice(0,-1),handleMouse:event=>above.handleMouse(event),invalidate:()=>above.invalidate()},margin={render:width=>rows(width).slice(-1),invalidate(){}},transcript=new ScrollView(content,{follow:"end",',
 	],
 	[
 		"dock=new VStack([{component:options.pendingMessages,shrink:1,minSize:0},{component:options.status,shrink:1,minSize:0},...options.widgetsAbove===void 0?[]:[{component:options.widgetsAbove,shrink:1,minSize:0}],{component:options.editor,shrink:1,minSize:3},",
@@ -407,7 +429,7 @@ const EDITS = [
 	],
 	[
 		'this.pendingMessagesContainer.addChild(new Spacer(1));for(let message of steeringMessages){let text=theme.fg("dim",`Steering: ${message}`);this.pendingMessagesContainer.addChild(new TruncatedText(text,1,0))}for(let message of followUpMessages){let text=theme.fg("dim",`Follow-up: ${message}`);this.pendingMessagesContainer.addChild(new TruncatedText(text,1,0))}let dequeueHint=this.getAppKeyDisplay("app.message.dequeue"),hintText=theme.fg("dim",`\\u21B3 ${dequeueHint} to edit all queued messages`);this.pendingMessagesContainer.addChild(new TruncatedText(hintText,1,0))}}',
-		'for(let message of[...steeringMessages,...followUpMessages]){this.pendingMessagesContainer.addChild(new Spacer(1)),globalThis.__claudeQueuedBuild=!0;let row=new UserMessageComponent(message,this.getMarkdownThemeWithSettings(),this.outputPad,this.getMarkdownTransformers());globalThis.__claudeQueuedBuild=!1,this.pendingMessagesContainer.addChild(row)}this.pendingMessagesContainer.addChild(new TruncatedText(theme.fg("muted","  ctrl+x ctrl+s to send now"),0,0))}globalThis.__claudeQueued={count:steeringMessages.length+followUpMessages.length,restore:()=>this.restoreQueuedMessagesToEditor()}}',
+		'for(let message of[...steeringMessages,...followUpMessages]){this.pendingMessagesContainer.addChild(new Spacer(1)),globalThis.__claudeQueuedBuild=!0;let row=new UserMessageComponent(message,this.getMarkdownThemeWithSettings(),this.outputPad,this.getMarkdownTransformers());globalThis.__claudeQueuedBuild=!1,this.pendingMessagesContainer.addChild(row)}this.pendingMessagesContainer.addChild({render:width=>new TruncatedText(theme.fg("muted",width>=39?"  ⎿  Queued · ctrl+x ctrl+s to send now":"  ctrl+x ctrl+s to send now"),0,0).render(width),invalidate(){}})}globalThis.__claudeQueued={count:steeringMessages.length+followUpMessages.length,restore:()=>this.restoreQueuedMessagesToEditor()}}',
 	],
 	[
 		'let queuedText=allQueued.join(`\n\n`),currentText=options?.currentText??this.editor.getText(),combinedText=[queuedText,currentText].filter(t=>t.trim()).join(`\n\n`);',
@@ -427,7 +449,7 @@ const EDITS = [
 	],
 	[
 		'{name:"resume",description:"Resume a different session"}',
-		'{name:"resume",description:"Resume a previous conversation"}',
+		'{name:"resume",description:"Resume a previous session"}',
 	],
 	[
 		'this.contentContainer.addChild(this.loader),this.addChild(new DynamicBorder(borderColor))}setExpanded(expanded)',

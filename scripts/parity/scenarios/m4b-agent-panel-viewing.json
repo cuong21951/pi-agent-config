@@ -6,7 +6,7 @@
     {"keys": "\u001b[B"},
     {"until": "(?m)^  ↑/↓ to select *$", "timeout": 5},
     {"keys": "\u001b[B"},
-    {"until": "Enter to view · x to stop", "timeout": 5},
+    {"until": "enter to view · x to stop", "timeout": 5},
     {"sleep": 0.3}, {"snap": "before-view"},
     {"keys": "\r"},
     {"sleep": 1}, {"snap": "viewing"},

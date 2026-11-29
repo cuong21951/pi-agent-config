@@ -119,7 +119,7 @@ export function taskOf(record: Record, now: number): Task {
 }
 
 export function viewingRows(command: string): string[] {
-	return [`\x1b[48;2;55;55;55m\x1b[38;2;153;153;153m❯ \x1b[38;2;255;255;255m${command} \x1b[39m\x1b[49m`, "\x1b[38;2;153;153;153m  ⎿  \x1b[39mViewing agent"];
+	return [`\x1b[48;2;55;55;55m\x1b[38;2;153;153;153m❯ \x1b[38;2;255;255;255m${command} \x1b[39m\x1b[49m`, "\x1b[38;2;153;153;153m  ⎿ \u00a0\x1b[39mViewing agent"];
 }
 
 const hint = (p: Paint, parts: string[]) => `   ${p.italic(p.hex(GREY, parts.join(" · ")))}`;
@@ -150,27 +150,33 @@ export function listRows(tasks: Task[], selected: number, width: number, p: Pain
 	return [...head, "", ...sections.flatMap((s, i) => (i > 0 ? ["", ...s] : s)), "", hint(p, listHint(ordered[selected], running.length))].map((line) => truncateToWidth(line, width));
 }
 
+const CARD_INDENT = "  ";
+const PROMPT_LIMIT = 300;
+const STATE_COLORS: { [status: string]: string } = { completed: DONE, failed: "ff6b80", stopped: "ffcc00" };
+
 export function detailRows(task: Task, width: number, p: Paint, runningCount = 1): string[] {
-	const facts = [formatElapsed(task.elapsedMs), ...(task.tokens > 0 ? [`${formatTokens(task.tokens)} tokens`] : []), ...(task.tools > 0 ? [`${task.tools} ${task.tools === 1 ? "tool" : "tools"}`] : []), ...(task.model ? [task.model] : [])].join(" · ");
-	const state = task.status === "running" ? "" : task.status === "completed" ? p.hex(DONE, "✔ Completed · ") : p.hex("ff6b80", `✘ ${task.status === "failed" ? "Failed" : "Stopped"} · `);
-	const progress = task.status === "running" && task.activities.length > 0
-		? ["", `   ${p.bold(p.hex(GREY, "Progress"))}`, ...task.activities.map((a, i) => (i === task.activities.length - 1 ? `   › ${a}` : `   ${p.hex(GREY, `  ${a}`)}`))]
+	const running = task.status === "running";
+	const facts = [task.type, formatElapsed(task.elapsedMs), ...(task.tokens > 0 ? [`${formatTokens(task.tokens)} tokens`] : []), ...(task.tools > 0 ? [`${task.tools} ${task.tools === 1 ? "tool" : "tools"}`] : []), ...(task.model ? [task.model] : [])].join(" · ");
+	const state = running ? "" : p.hex(STATE_COLORS[task.status], `${task.status === "completed" ? "✔" : "✘"} ${task.status === "completed" ? "Completed" : task.status === "failed" ? "Failed" : "Stopped"}`);
+	const subtitle = state ? `${state}${p.hex(GREY, ` · ${facts}`)}` : p.hex(GREY, facts);
+	const progress = running && task.activities.length > 0
+		? ["", p.bold("Progress"), ...task.activities.map((a, i) => (i === task.activities.length - 1 ? `› ${a}` : p.hex(GREY, `  ${a}`)))]
 		: [];
-	const prompt = wrapTextWithAnsi(task.prompt, Math.max(1, width - 3)).map((line) => `   ${line}`);
-	const error = task.status === "failed" && task.error ? ["", `   ${p.bold(p.hex("ff6b80", "Error"))}`, `   ${p.hex("ff6b80", task.error)}`] : [];
-	const keys = ["← to go back", "Esc/Enter/Space to close", ...(task.status === "running" ? ["x to stop", "f to foreground"] : []), ...(task.status === "running" && runningCount > 1 ? ["ctrl+x ctrl+k to stop all agents"] : [])];
+	const prompt = wrapTextWithAnsi(task.prompt.length > PROMPT_LIMIT ? `${task.prompt.slice(0, PROMPT_LIMIT - 3)}…` : task.prompt, Math.max(1, width - CARD_INDENT.length));
+	const error = task.status === "failed" && task.error ? ["", p.bold(p.hex("ff6b80", "Error")), p.hex("ff6b80", task.error)] : [];
+	const keys = ["← to go back", ...(running ? ["x to stop"] : []), "f to foreground", ...(running && runningCount > 1 ? ["ctrl+x ctrl+k to stop all agents"] : []), "Enter/Space to close", "Esc to close"];
 	return [
 		rule(p, width),
-		`   ${p.bold(p.hex(TITLE, `${task.type} › ${task.label}`))}`,
-		`   ${state}${p.hex(GREY, facts)}`,
+		p.bold(p.hex(RULE, task.label)),
+		subtitle,
 		...progress,
 		"",
-		`   ${p.bold(p.hex(GREY, "Prompt"))}`,
+		p.bold("Prompt"),
 		...prompt,
 		...error,
 		"",
-		hint(p, keys),
-	].map((line) => truncateToWidth(line, width));
+		p.italic(p.hex(GREY, keys.join(" · "))),
+	].map((line, i) => (i === 0 || line === "" ? line : truncateToWidth(`${CARD_INDENT}${line}`, width)));
 }
 
 const ansiPaint = (bold: (text: string) => string): Paint => ({
@@ -210,7 +216,7 @@ export default function (pi: ExtensionAPI) {
 						for (const t of ordered()) if (t.status === "running") agents.stopAgent?.(t.id);
 					};
 					const foreground = (task: Task | undefined) => {
-						if (task?.status !== "running") return;
+						if (!task) return;
 						close();
 						pi.appendEntry("claude-tasks-viewing", {});
 						agents.viewAgent?.(task.id);
@@ -274,8 +280,8 @@ if (process.env.CLAUDE_TASKS_SELFTEST) {
 	const done = running.map((t) => ({ ...t, status: "completed" as const }));
 	check(listRows(done, 1, 132, plain).slice(2).join("\n") === ["", "     Completed (3)", "     ✔ Helper sleep   done · Haiku 4.5", "   ❯ ✔ Plan review   done · Haiku 4.5", "     ✔ Check files   done · Haiku 4.5", "", "   ↑/↓ to select · Enter to view · Esc to close"].join("\n"), "finished agents list under Completed (N) with a blue ✔ and a shorter hint (m6f-measure3 tasks)");
 	check(listRows([], 0, 132, plain).slice(1).join("\n") === ["   Background", "", "   No tasks currently running", "", "   ↑/↓ to select · Enter to view · Esc to close"].join("\n"), "an empty dialog says No tasks currently running (m6f-measure tasks)");
-	check(detailRows(base, 132, plain, 3).join("\n") === ["▔".repeat(132), "   general-purpose › Plan review", "   6s · 1.0k tokens · 2 tools · Haiku 4.5", "", "   Progress", "     Agent(Helper sleep)", '   › Bash(python -c "import time; time.sleep(35)")', "", "   Prompt", "   Spawn a helper agent that runs sleep 30, then report.", "", "   ← to go back · Esc/Enter/Space to close · x to stop · f to foreground · ctrl+x ctrl+k to stop all agents"].join("\n"), "a running agent's detail draws Claude's Progress/Prompt card (m6f-measure4 tasks-detail)");
-	check(detailRows({ ...base, status: "completed" }, 132, plain).slice(1, 4).join("\n") === ["   general-purpose › Plan review", "   ✔ Completed · 6s · 1.0k tokens · 2 tools · Haiku 4.5", ""].join("\n") && detailRows({ ...base, status: "completed" }, 132, plain).at(-1) === "   ← to go back · Esc/Enter/Space to close", "a finished agent's card leads with its state and drops Progress and the stop keys");
+	check(detailRows(base, 132, plain, 3).join("\n") === ["▔".repeat(132), "  Plan review", "  general-purpose · 6s · 1.0k tokens · 2 tools · Haiku 4.5", "", "  Progress", "    Agent(Helper sleep)", '  › Bash(python -c "import time; time.sleep(35)")', "", "  Prompt", "  Spawn a helper agent that runs sleep 30, then report.", "", "  ← to go back · x to stop · f to foreground · ctrl+x ctrl+k to stop all agents · Enter/Space to close · Esc to close"].join("\n"), "a running agent's detail draws Claude 2.1.332's Progress/Prompt card: bold 99ccff title, type first in the facts, two-column indent, x/f/stop-all then Enter/Space and Esc hints (m6f-view tasks)");
+	check(detailRows({ ...base, status: "completed" }, 132, plain).slice(1, 4).join("\n") === ["  Plan review", "  ✔ Completed · general-purpose · 6s · 1.0k tokens · 2 tools · Haiku 4.5", ""].join("\n") && detailRows({ ...base, status: "completed" }, 132, plain).at(-1) === "  ← to go back · f to foreground · Enter/Space to close · Esc to close", "a finished agent's card leads with its state and drops Progress and the stop key (m6f-view tasks, measured on a completed agent)");
 	check(activity("read", { path: "TASK.md" }) === "Read(TASK.md)" && activity("bash", { command: "sleep 6" }) === "Bash(sleep 6)" && activity("Agent", { description: "Helper sleep" }) === "Agent(Helper sleep)" && activity("grep", { pattern: "export", path: "src" }) === 'Search(pattern: "export", path: "src")', "activities read like Claude's Progress rows");
 	check(activity("read", { path: "C:\\W\\work\\notes.txt" }, "C:\\W\\work") === "Read(notes.txt)" && activity("grep", { pattern: "export", path: "C:/W/work/src" }, "C:\\W\\work") === 'Search(pattern: "export", path: "src")' && activity("read", { path: "D:\\x.txt" }, "C:\\W") === "Read(D:\\x.txt)", "a path under the agent's cwd reads relative, as Claude's Progress rows do (m6f-view suite run, the model passed absolute paths)");
 	check(shortModel("Claude Haiku 4.5 (latest)") === "Haiku 4.5" && formatTokens(1000) === "1.0k" && formatElapsed(53000) === "53s", "model, tokens and elapsed use Claude's short forms");

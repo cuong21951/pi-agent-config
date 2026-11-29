@@ -114,7 +114,7 @@ export function writeCallLine(tool: string, args: Record<string, unknown>, s: St
 }
 
 const STAMP_TIME = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hourCycle: "h12" });
-const MODEL_TAIL = 8;
+const MODEL_TAIL = 1;
 
 export function stampRow(timestamp: number, model: string, width: number, s: Style): string {
 	const text = `${STAMP_TIME.format(new Date(timestamp))} ${model}${" ".repeat(MODEL_TAIL)}`;
@@ -126,7 +126,7 @@ function thinkingTheme(s: Style): MarkdownTheme {
 	return {
 		heading: plain,
 		link: (text) => `\x1b[94m${text}\x1b[39m`,
-		linkUrl: () => "",
+		linkUrl: plain,
 		code: (text) => `\x1b[38;2;153;204;255m${text}\x1b[39m`,
 		codeBlock: plain,
 		codeBlockBorder: plain,
@@ -152,7 +152,7 @@ export function thinkingRows(content: ReadonlyArray<{ type: string; thinking?: s
 	const dim = (line: string) => (line === "" ? "" : DIM + line + UNDIM);
 	return new Markdown(text, 0, 0, thinkingTheme(s))
 		.render(Math.max(1, width - 2))
-		.map((line, i) => (i === 0 ? s.fg("muted", "\x1b[3m∴ \x1b[23m") : "  ") + dim(line.trimEnd()));
+		.map((line, i) => (i === 0 ? s.fg("muted", "∴ ") : "  ") + dim(line.trimEnd()));
 }
 
 function searchInput(args: Record<string, unknown>): string {
@@ -177,11 +177,11 @@ export function verboseCallLine(tool: string, args: Record<string, unknown>, s: 
 
 function rejectedLine(tool: string, args: Record<string, unknown>, s: Style): string {
 	const operation = tool === "edit" && !editCreation(args) ? "update" : "write";
-	return s.fg("dim", `User rejected ${operation} to `) + s.fg("dim", s.bold(shortPath(args.path, s)));
+	return s.fg("muted", `Rejected ${operation} to `) + s.fg("muted", s.bold(shortPath(args.path, s)));
 }
 
 function editErrorText(text: string): string {
-	return /Error code: ENOENT/.test(text) ? "File not found" : "Error editing file";
+	return /Error code: ENOENT/.test(text) ? "File not found" : "Couldn't edit file";
 }
 
 function lineCount(text: string): number {
@@ -472,6 +472,7 @@ export function diffRows(lines: string[], highlight?: Highlight): Row[] {
 // 5c0200 / 003047. pi emitted the palette values verbatim in that same terminal, so the attenuation is
 // Claude-side, not the terminal. The measured values win — the point is to look identical.
 const CODE = "\x1b[38;2;248;248;242m";
+const DEFAULT_FG = "\x1b[39m";
 const DIM = "\x1b[2m";
 const UNDIM = "\x1b[22m";
 const RESET = "\x1b[0m";
@@ -498,8 +499,9 @@ export function paint(row: Row, text: string, pad: number): string {
 	for (const [start, end] of row.fg ?? []) cuts.add(clamp(start)), cuts.add(clamp(end));
 	const marks = [...cuts].sort((a, b) => a - b);
 	const changed = (at: number) => (row.hi ?? []).some(([start, end]) => at >= start && at < end);
+	const plain = bg === "" ? DEFAULT_FG : CODE;
 	const tint = (at: number) =>
-		at < gutterEnd ? (GUTTER_FG[row.kind] ?? CODE) : (row.fg?.find(([start, end]) => at >= start && at < end)?.[2] ?? CODE);
+		at < gutterEnd ? (GUTTER_FG[row.kind] ?? plain) : (row.fg?.find(([start, end]) => at >= start && at < end)?.[2] ?? plain);
 	let out = "";
 	let shownBg = "";
 	let shownFg = "";
@@ -707,17 +709,17 @@ if (process.env.CLAUDE_TOOLS_SELFTEST) {
 	check(writeCallLine("edit", { path: "./src/app.ts" }, win) === "● Update(src\\app.ts)", "a leading ./ is dropped: Claude 2.1.283 drew Update(src\\app.ts) where pi drew Update(.\\src\\app.ts) (live plan capture, 2026-10-04)");
 
 	const declined = { text: "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.", isError: true };
-	check(resultRows("edit", { path: "/home/me/proj/src/app.ts", edits: [{ oldText: "a", newText: "b" }] }, declined, view(), tagged)!.head === "<muted>  ⎿ \u00a0</muted><dim>User rejected update to </dim><dim><b>src/app.ts</b></dim>", "a declined Update is Claude's grey \"User rejected update to\" + bold path, not an error row");
+	check(resultRows("edit", { path: "/home/me/proj/src/app.ts", edits: [{ oldText: "a", newText: "b" }] }, declined, view(), tagged)!.head === "<muted>  ⎿ \u00a0</muted><muted>Rejected update to </muted><muted><b>src/app.ts</b></muted>", "a declined Update is Claude 2.1.332's grey \"Rejected update to\" + bold path, both 999999, not an error row");
 	const declinedDiff = { ...declined, details: { diff: " 1 a\n-2 b\n+2 c\n 3 d" } };
 	const declinedRows = resultRows("edit", { path: "/home/me/proj/src/app.ts", edits: [{ oldText: "b", newText: "c" }] }, declinedDiff, view(), plain)!;
 	check(
 		declinedRows.indent === 5 && declinedRows.rows.length === 4 && declinedRows.rows.every((row) => row.dim === true && row.hi === undefined) && declinedRows.rows[1].text === " 2 -b",
 		"a declined Update draws the edit's diff under the rejected line, every row dim and no word highlight (Claude 2.1.283, m4d-decline-edit)",
 	);
-	check(paint(declinedRows.rows[0], declinedRows.rows[0].text, 0).startsWith("\x1b[38;2;248;248;242m\x1b[2m"), "a dim row stays dim past the gutter");
+	check(paint(declinedRows.rows[0], declinedRows.rows[0].text, 0).startsWith("\x1b[39m\x1b[2m"), "a dim row stays dim past the gutter");
 	check(resultRows("write", { path: "/home/me/proj/n.ts", content: "x" }, declined, view(), plain)!.rows.length === 0, "a declined Write keeps no body (not measured)");
 	check(previewEdits("a b a", [{ oldText: "a", newText: "x" }, { oldText: "zz", newText: "y" }]) === "x b a", "a preview applies each edit once where its old text first appears and skips one that no longer matches");
-	check(resultRows("write", { path: "/home/me/proj/n.ts", content: "x" }, declined, view(), plain)!.head === "  ⎿ \u00a0User rejected write to n.ts" && resultRows("edit", { path: "/home/me/proj/n.ts", edits: [{ oldText: "", newText: "x" }] }, declined, view(), plain)!.head.endsWith("User rejected write to n.ts"), "a declined Write, or an Update that creates a file, says write");
+	check(resultRows("write", { path: "/home/me/proj/n.ts", content: "x" }, declined, view(), plain)!.head === "  ⎿ \u00a0Rejected write to n.ts" && resultRows("edit", { path: "/home/me/proj/n.ts", edits: [{ oldText: "", newText: "x" }] }, declined, view(), plain)!.head.endsWith("Rejected write to n.ts"), "a declined Write, or an Update that creates a file, says write");
 	check(resultRows("read", { path: "a" }, ok("l1\nl2\nl3\n"), view(), plain) === null, "collapsed read result draws nothing");
 	check(resultRows("read", { path: "a" }, { text: "Operation aborted", isError: true }, view(), plain) === null, "an aborted tool draws no error row (pi core prints Interrupted)");
 	const expanded = resultRows("read", { path: "a" }, ok("l1\nl2"), view(true), tagged)!;
@@ -728,22 +730,22 @@ if (process.env.CLAUDE_TOOLS_SELFTEST) {
 	check(verboseCallLine("grep", { pattern: "export function", path: "src" }, plain) === '● Search(pattern: "export function", path: "src")' && verboseCallLine("find", { pattern: "*.ts" }, plain) === '● Search(pattern: "*.ts")', "a search is Claude's n7: pattern, then the path as given when there is one");
 	check(verboseCallLine("ls", { path: "src" }, plain) === "● Bash(ls src)" && verboseCallLine("read", { path: "a" }, tagged, true).startsWith("<error>● </error>"), "ls is the Bash(ls …) the harness maps it to; a failed call gets the red dot");
 	check(writeCallLine("edit", { path: "src/b.ts" }, { ...plain, home: "C:\\Users\\me", cwd: "C:\\Work" }, false, true) === "● Update(C:\\Work\\src\\b.ts)", "ctrl+o names an edit by its absolute path with the platform separator");
-	check(stampRow(Date.UTC(2026, 8, 28, 12, 5), "claude-haiku-4.5", 60, plain).length === 60 && stampRow(Date.UTC(2026, 8, 28, 12, 5), "claude-haiku-4.5", 60, plain).endsWith(" claude-haiku-4.5        "), "the transcript stamp sits flush right with Claude's minWidth model box (model + 8 columns)");
-	check(/^ +\d\d:\d\d [AP]M claude-haiku-4\.5 {8}$/.test(stampRow(Date.UTC(2026, 8, 28, 12, 5), "claude-haiku-4.5", 60, plain)), "and reads hh:mm AM/PM, hour two digits (Claude's dR)");
+	check(stampRow(Date.UTC(2026, 8, 28, 12, 5), "claude-haiku-4.5", 60, plain).length === 60 && stampRow(Date.UTC(2026, 8, 28, 12, 5), "claude-haiku-4.5", 60, plain).endsWith(" claude-haiku-4.5 "), "the transcript stamp sits flush right with Claude's paddingRight 1 (model + 1 column)");
+	check(/^ +\d\d:\d\d [AP]M claude-haiku-4\.5 $/.test(stampRow(Date.UTC(2026, 8, 28, 12, 5), "claude-haiku-4.5", 60, plain)), "and reads hh:mm AM/PM, hour two digits (Claude's dR)");
 	const thought = thinkingRows([{ type: "thinking", thinking: "alpha beta gamma" }, { type: "text" }], 12, plain);
-	check(thought.join("|") === "\x1b[3m∴ \x1b[23m\x1b[2malpha beta\x1b[22m|  \x1b[2mgamma\x1b[22m", "ctrl+o shows the thinking: italic ∴, the text dim, continuation rows hang two columns");
+	check(thought.join("|") === "∴ \x1b[2malpha beta\x1b[22m|  \x1b[2mgamma\x1b[22m", "ctrl+o shows the thinking: plain ∴, the text dim, continuation rows hang two columns");
 	check(thinkingRows([{ type: "text" }], 40, plain).length === 0, "no thinking, no rows");
 	check(thinkingRows([{ type: "thinking", thinking: "Plan:\n1. Run it" }], 40, tagged)[1] === "  \x1b[2m\x1b[22m<muted>1. </muted>\x1b[2mRun it\x1b[22m", "a numbered step keeps its number grey and upright, the step itself dim (m4c-long-line)");
 	check(thinkingRows([{ type: "thinking", thinking: "First call:\n- command: echo ok" }], 40, tagged)[1] === "  \x1b[2m\x1b[22m<muted>- </muted>\x1b[2mcommand: echo ok\x1b[22m", "a bullet keeps its dash grey, the item dim (m5a-parallel-fail, Claude 2.1.283)");
 	check(thinkingRows([{ type: "thinking", thinking: "Plan:\n1. command: `echo ok`" }], 60, tagged)[1] === "  \x1b[2m\x1b[22m<muted>1. </muted>\x1b[2mcommand: \x1b[38;2;153;204;255mecho ok\x1b[39m\x1b[22m", "inline code in ctrl+o thinking drops its backticks and turns 99ccff, still dim (m5a-parallel-fail suite run, Claude 2.1.283)");
-	check(thinkingRows([{ type: "thinking", thinking: "Then check **src** with *care*." }], 80, tagged)[0] === "<muted>\x1b[3m∴ \x1b[23m</muted>\x1b[2mThen check src with \x1b[3mcare\x1b[23m.\x1b[22m", "ctrl+o thinking is rendered as markdown like Claude 2.1.289's: bold markers gone with no bold, emphasis italic, all dim (measure-thinking-md; links, fences and nested lists are locked by the thinking-md replay, where pi's patched renderer runs)");
-	check(thinkingRows([{ type: "thinking", thinking: "## A heading" }], 40, tagged)[0] === "<muted>\x1b[3m∴ \x1b[23m</muted>\x1b[2mA heading\x1b[22m", "a heading in thinking loses its # and is neither bold nor coloured (Claude 2.1.289: one dim run)");
+	check(thinkingRows([{ type: "thinking", thinking: "Then check **src** with *care*." }], 80, tagged)[0] === "<muted>∴ </muted>\x1b[2mThen check src with \x1b[3mcare\x1b[23m.\x1b[22m", "ctrl+o thinking is rendered as markdown like Claude 2.1.289's: bold markers gone with no bold, emphasis italic, all dim (measure-thinking-md; links, fences and nested lists are locked by the thinking-md replay, where pi's patched renderer runs)");
+	check(thinkingRows([{ type: "thinking", thinking: "## A heading" }], 40, tagged)[0] === "<muted>∴ </muted>\x1b[2mA heading\x1b[22m", "a heading in thinking loses its # and is neither bold nor coloured (Claude 2.1.289: one dim run)");
 	check(resultRows("read", { path: "a" }, ok(""), { ...view(), isPartial: true }, tagged) === null, "a running read draws no rows of its own: the active group row carries its hint");
 	check(resultRows("write", { path: "a" }, ok(""), { ...view(), isPartial: true }, plain)!.head === "  ⎿  …", "a running write keeps its own elbow row");
 	check(resultRows("read", {}, { text: "ENOENT\nmore", isError: true, details: undefined }, view(), tagged) === null, "a failed read folds into the group like any other call; its row draws nothing");
 	check(resultRows("read", {}, { text: "ENOENT\nmore", isError: true, details: undefined }, view(true), tagged)!.head === "<muted>  ⎿ \u00a0</muted><error>ENOENT</error>", "ctrl+o shows the error red under the elbow, with no glyph of its own");
-	check(resultRows("edit", { path: "x.ts" }, { text: "String not found", isError: true, details: undefined }, view(), plain)!.head === "  ⎿ \u00a0Error editing file", "a failed edit keeps its own row with Claude's Edit error text (ie: any tool_use_error that is not a missing file)");
-	check(resultRows("edit", { path: "x.ts" }, { text: "Cannot create new file - file already exists.", isError: true }, view(), tagged)!.head === "<muted>  ⎿ \u00a0</muted><error>Error editing file</error>", "Create over a file with content: Claude's red Error editing file (measured, replays/edit-create)");
+	check(resultRows("edit", { path: "x.ts" }, { text: "String not found", isError: true, details: undefined }, view(), plain)!.head === "  ⎿ \u00a0Couldn't edit file", "a failed edit keeps its own row with Claude's Edit error text (ie: any tool_use_error that is not a missing file)");
+	check(resultRows("edit", { path: "x.ts" }, { text: "Cannot create new file - file already exists.", isError: true }, view(), tagged)!.head === "<muted>  ⎿ \u00a0</muted><error>Couldn't edit file</error>", "Create over a file with content: Claude's red Error editing file (measured, replays/edit-create)");
 	check(resultRows("edit", { path: "x.ts" }, { text: "Could not edit file: x.ts. Error code: ENOENT.", isError: true }, view(), plain)!.head === "  ⎿ \u00a0File not found", "a missing file is Claude's File not found");
 	check(resultRows("edit", { path: "x.ts" }, { text: "String not found\nmore", isError: true }, view(true), plain)!.head === "  ⎿ \u00a0String not found", "ctrl+o still shows pi's own error text");
 	const creation = { path: "todo.md", edits: [{ oldText: "", newText: "# Todo\n" }] };
@@ -803,8 +805,8 @@ if (process.env.CLAUDE_TOOLS_SELFTEST) {
 		shown(swap[1], 26) === "^48;2;0;27;41m^38;2;81;160;200m 1 +^38;2;248;248;242mconst total = a ^48;2;0;48;71m-^48;2;0;27;41m b;  ^0m",
 		"an added row: blue number and sign on the added pair of colours",
 	);
-	check(shown({ kind: "context", text: " 1  one" }, 7) === "^38;2;248;248;242m^2m 1 ^22m one^0m", "a context row has no background; the gutter number is dim, the sign column and code are not (Claude 2.1.280)");
-	check(shown({ kind: "code", text: " 1 one" }, 6) === "^38;2;248;248;242m^2m 1 ^22mone^0m", "a Write-preview row dims its whole gutter, number and trailing space alike");
+	check(shown({ kind: "context", text: " 1  one" }, 7) === "^39m^2m 1 ^22m one^0m", "a context row has no background; the gutter number is dim, the sign column and code are not, and none of it takes a foreground colour (Claude 2.1.332)");
+	check(shown({ kind: "code", text: " 1 one" }, 6) === "^39m^2m 1 ^22mone^0m", "a Write-preview row dims its whole gutter, number and trailing space alike");
 	check(!shown(swap[0], 27).includes("^2m") && !shown(swap[1], 26).includes("^2m"), "a removed or added row's coloured gutter is never dim");
 	check(
 		JSON.stringify(wrapRow({ kind: "code", text: " 4 aaaa bbbb cccc" }, 10).map((row) => row.text)) === JSON.stringify([" 4 aaaa ", "   bbbb ", "   cccc"]),

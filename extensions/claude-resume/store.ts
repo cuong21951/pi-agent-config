@@ -76,8 +76,8 @@ export function filterResumeEntries(entries: readonly ResumeEntry[], query: stri
 
 export function scopeHint(scope: ResumeScope, hasResults: boolean): string {
 	const a = scope === "project" ? "Ctrl+A to show all projects" : "Ctrl+A to only show current repo";
-	const rest = hasResults ? ["Ctrl+B to only show current branch", "Space to preview", "Ctrl+R to rename", "Type to search"] : ["Ctrl+B to only show current branch", "Type to search"];
-	return [a, ...rest, "Esc to cancel"].join(" \xB7 ");
+	const rest = hasResults ? ["Ctrl+B to only show current branch", "Space to preview", "Ctrl+R to rename", "Type to search", "Enter to resume"] : ["Ctrl+B to only show current branch"];
+	return [a, ...rest, "Esc to close"].join(" \xB7 ");
 }
 
 export type Paint = (role: string, text: string) => string;
@@ -86,13 +86,14 @@ const ACCENT = "\x1b[38;2;153;204;255m";
 const RESET = "\x1b[0m";
 const BOLD = "\x1b[1m";
 const DIM = "\x1b[2m";
+const ITALIC = "\x1b[3m";
 
 export function modalRule(width: number): string {
 	return `${ACCENT}${"\u2594".repeat(Math.max(0, width))}${RESET}`;
 }
 
 export function titleRow(): string {
-	return `   ${BOLD}${ACCENT}Resume session${RESET}`;
+	return `  ${BOLD}${ACCENT}Resume session${RESET}`;
 }
 
 export function searchBoxRows(query: string, boxWidth: number, paint: Paint): string[] {
@@ -101,32 +102,29 @@ export function searchBoxRows(query: string, boxWidth: number, paint: Paint): st
 	const visibleLen = query === "" ? "\u2315 Search\u2026".length : 2 + query.length;
 	const gap = " ".repeat(Math.max(0, inner - 1 - visibleLen));
 	return [
-		`   ${DIM}\u256d${"\u2500".repeat(inner)}\u256e${RESET}`,
-		`   ${DIM}\u2502${RESET} ${shown}${gap}${DIM}\u2502${RESET}`,
-		`   ${DIM}\u2570${"\u2500".repeat(inner)}\u256f${RESET}`,
+		`  ${DIM}\u256d${"\u2500".repeat(inner)}\u256e${RESET}`,
+		`  ${DIM}\u2502${RESET} ${shown}${gap}${DIM}\u2502${RESET}`,
+		`  ${DIM}\u2570${"\u2500".repeat(inner)}\u256f${RESET}`,
 	];
 }
 
 export function projectHeaderRow(projectLabel: string, paint: Paint): string {
-	return `     ${paint("muted", projectLabel)}`;
+	return `    ${paint("muted", projectLabel)}`;
 }
 
-export function emptyRow(paint: Paint): string {
-	return `    ${paint("muted", "No conversations found in this project.")}`;
-}
-
-export function scopeSwitchHintRow(paint: Paint): string {
-	return `    ${paint("muted", "Ctrl+A to show all projects")}`;
+export function emptyRow(scope: ResumeScope, query: string, paint: Paint): string {
+	const text = query.trim() !== "" ? `No sessions match "${query}".` : scope === "project" ? "No sessions in this project yet" : "No sessions yet";
+	return `  ${paint("muted", text)}`;
 }
 
 export function entryRows(title: string, meta: string, selected: boolean, paint: Paint): string[] {
 	const arrow = selected ? `${ACCENT}\u276f${RESET} ` : "  ";
 	const titleText = selected ? `${ACCENT}${title}${RESET}` : title;
-	return [`   ${arrow}${titleText}`, `     ${paint("muted", meta)}`];
+	return [`  ${arrow}${titleText}`, `    ${paint("muted", meta)}`];
 }
 
 export function footerRows(text: string, paint: Paint): string[] {
-	return [`     ${paint("muted", text)}`];
+	return [`  ${ITALIC}${paint("muted", text)}${RESET}`];
 }
 
 if (process.env.CLAUDE_RESUME_STORE_SELFTEST) {
@@ -168,29 +166,29 @@ if (process.env.CLAUDE_RESUME_STORE_SELFTEST) {
 	check(filterResumeEntries([entry], "HI").length === 1, "search is case-insensitive, matches the full transcript text not just the title");
 	check(filterResumeEntries([entry], "nope").length === 0, "no match returns nothing");
 
-	check(scopeHint("project", false) === "Ctrl+A to show all projects \xB7 Ctrl+B to only show current branch \xB7 Type to search \xB7 Esc to cancel", "empty current-project footer (measured)");
+	check(scopeHint("project", false) === "Ctrl+A to show all projects \xB7 Ctrl+B to only show current branch \xB7 Esc to close", "empty current-project footer (measured on 2.1.332: no Type to search without sessions)");
 	check(
 		scopeHint("everywhere", true) ===
-			"Ctrl+A to only show current repo \xB7 Ctrl+B to only show current branch \xB7 Space to preview \xB7 Ctrl+R to rename \xB7 Type to search \xB7 Esc to cancel",
+			"Ctrl+A to only show current repo \xB7 Ctrl+B to only show current branch \xB7 Space to preview \xB7 Ctrl+R to rename \xB7 Type to search \xB7 Enter to resume \xB7 Esc to close",
 		"all-projects footer with results shows preview/rename hints (measured)",
 	);
 
 	check(modalRule(5) === `${ACCENT}\u2594\u2594\u2594\u2594\u2594${RESET}`, "the modal's top rule is Claude's upper-eighth-block glyph (measured, same as claude-modes' plan modal)");
-	check(titleRow() === `   ${BOLD}${ACCENT}Resume session${RESET}`, "title sits 3 columns in, bold accent (measured)");
+	check(titleRow() === `  ${BOLD}${ACCENT}Resume session${RESET}`, "title sits 2 columns in, bold accent (measured)");
 
 	const box = searchBoxRows("", 20, tag);
 	check(plain(box[1]!).includes("Search\u2026"), "empty query shows the placeholder");
-	check(box.every((row) => row.startsWith("   ") && row.includes(DIM)), "the search box sits 3 columns in, dim border, not accent (measured: unlike ctrl+r's search box)");
+	check(box.every((row) => row.startsWith("  ") && row.includes(DIM)), "the search box sits 2 columns in, dim border, not accent (measured: unlike ctrl+r's search box)");
 
 	const rows = entryRows("hi", "3 hours ago \xB7 HEAD \xB7 402.7KB \xB7 C:\\work", true, tag);
-	check(plain(rows[0]!) === "   \u276f hi" && plain(rows[1]!) === "     3 hours ago \xB7 HEAD \xB7 402.7KB \xB7 C:\\work", "selected entry: arrow + title, meta line hangs two columns further in (measured)");
+	check(plain(rows[0]!) === "  ❯ hi" && plain(rows[1]!) === "    3 hours ago \xB7 HEAD \xB7 402.7KB \xB7 C:\\work", "selected entry: arrow + title, meta line hangs two columns further in (2.1.332 list indent assumed one column left of 2.1.310)");
 	const unselected = entryRows("hi", "x", false, tag);
-	check(plain(unselected[0]!) === "     hi", "unselected entry keeps the same text column as the arrow row (measured)");
+	check(plain(unselected[0]!) === "    hi", "unselected entry keeps the same text column as the arrow row (measured)");
 
-	check(plain(projectHeaderRow("work", tag)) === "     work" && projectHeaderRow("work", tag).includes("<muted>"), "the current-project label sits 5 columns in, muted (measured)");
-	check(plain(emptyRow(tag)) === "    No conversations found in this project.", "the empty-state message sits 4 columns in (measured)");
-	check(plain(scopeSwitchHintRow(tag)) === "    Ctrl+A to show all projects", "an inline hint repeats the ctrl+a wording right under the empty message, 4 columns in, separate from the real footer (measured)");
-	check(plain(footerRows("x", tag)[0]!) === "     x", "the real footer sits 5 columns in, one column past the inline hint (measured)");
+	check(plain(projectHeaderRow("work", tag)) === "    work" && projectHeaderRow("work", tag).includes("<muted>"), "the current-project label sits 4 columns in, muted (measured)");
+	check(plain(emptyRow("project", "", tag)) === "  No sessions in this project yet", "the empty-state message sits 2 columns in (measured on 2.1.332)");
+	check(plain(emptyRow("everywhere", "", tag)) === "  No sessions yet" && plain(emptyRow("project", "x y", tag)) === "  No sessions match \"x y\".", "all-projects empty and no-match wording (bundle 2.1.332)");
+	check(plain(footerRows("x", tag)[0]!) === "  x", "the footer sits 2 columns in (measured on 2.1.332)");
 
 	console.log("\nAll claude-resume store checks passed.");
 }

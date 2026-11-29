@@ -19,11 +19,12 @@
       "snap": "declined"
     },
     {
-      "until": "✻ \\S+ for [^\\n]*· done|What should Claude do instead",
+      "until": "Rejected update to",
       "timeout": 40
     },
     {
       "sleep": 1
     }
-  ]
+  ],
+  "end": "Rejected update to"
 }

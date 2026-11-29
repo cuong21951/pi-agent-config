@@ -24,7 +24,7 @@ export function resultLine(state: ResultState, s: Style): string {
 		const [first] = state.text.split("\n");
 		return elbow + s.fg("error", first);
 	}
-	let line = elbow + "Successfully loaded skill";
+	let line = elbow + "Loaded skill";
 	if (state.expanded) {
 		const lines = state.text.replace(/\n$/, "").split("\n");
 		line += "\n" + lines.map((l) => INDENT + s.fg("toolOutput", l)).join("\n");
@@ -47,10 +47,10 @@ if (process.env.CLAUDE_SKILLS_SELFTEST) {
 	check(callLine("ticket-resolve", plain) === "● Skill(ticket-resolve)", "call line");
 	check(callLine("pr", tagged) === "<borderAccent>● </borderAccent><b>Skill</b>(pr)", "blue tool dot, bold label, plain name — Claude 2.1.280");
 	check(callLine(undefined, plain) === "● Skill(?)", "missing name");
-	check(resultLine({ text: "x", isError: false, expanded: false, isPartial: false }, tagged) === "<muted>  ⎿ \u00a0</muted>Successfully loaded skill", "collapsed result: grey elbow, plain text");
+	check(resultLine({ text: "x", isError: false, expanded: false, isPartial: false }, tagged) === "<muted>  ⎿ \u00a0</muted>Loaded skill", "collapsed result: grey elbow, plain text");
 	check(resultLine({ text: "x", isError: false, expanded: false, isPartial: true }, plain) === "  ⎿ \u00a0…", "partial result");
 	check(resultLine({ text: "nope\nrest", isError: true, expanded: false, isPartial: false }, plain) === "  ⎿ \u00a0nope", "error first line under the elbow, no glyph");
-	check(resultLine({ text: "a\nb\n", isError: false, expanded: true, isPartial: false }, plain) === "  ⎿ \u00a0Successfully loaded skill\n    a\n    b", "expanded shows content");
+	check(resultLine({ text: "a\nb\n", isError: false, expanded: true, isPartial: false }, plain) === "  ⎿ \u00a0Loaded skill\n    a\n    b", "expanded shows content");
 	check(unknownSkillMessage("x", ["a", "b"]) === "Unknown skill: x. Available skills: a, b", "unknown skill message");
 	check(unknownSkillMessage("x", []) === "Unknown skill: x. Available skills: none available", "no skills available");
 }

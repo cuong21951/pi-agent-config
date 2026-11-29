@@ -4,7 +4,7 @@ ap = argparse.ArgumentParser(description="Compare the Claude Code and pi capture
 ap.add_argument("--out", default=os.path.join(os.environ["TEMP"], "pi-parity", "out"))
 a = ap.parse_args()
 
-PLACEHOLDER = re.compile(r'^❯\s+Try "(?:fix lint errors|fix typecheck errors|how does \S+ work\?|refactor \S+|how do I log an error\?|edit \S+ to\.\.\.|write a test for \S+|create a util logging\.py that\.\.\.)"$')
+PLACEHOLDER = re.compile(r'^❯\s+Try "(?:fix lint errors|fix typecheck errors|how does \S+ work\?|refactor \S+|how do I log an error\?|edit \S+ to(?:\.\.\.|…)|write a test for \S+|create a util logging\.py that(?:\.\.\.|…))"$')
 
 AGENT_PLACEHOLDER = re.compile(r"^❯\s+Message @\S+…$")
 
@@ -20,13 +20,16 @@ VOLATILE = [
     (re.compile(r"\b\d{2}:\d{2} [AP]M(?= \S+$)"), "<clock>"),
     (re.compile(r"\ba[0-9a-f]{16}\b"), "<agent-id>"),
     (re.compile(r"(?<=Resuming agent )a[0-9a-f]{6}\b"), "<agent-id7>"),
-    (re.compile(r"^(   (?:Version|Session name|Session ID|Session kind|cwd|Model|MCP servers|Setting sources):) +"), r"\1 "),
-    (re.compile(r"^(   Version:) \S+$"), r"\1 <version>"),
-    (re.compile(r"^(   Session ID:) [0-9a-f-]{36}$"), r"\1 <session-id>"),
-    (re.compile(r"^(   Model:) .+$"), r"\1 <model>"),
+    (re.compile(r"^(  (?:Version|Session name|Session ID|Session kind|cwd|Model|MCP servers|Setting sources):) +"), r"\1 "),
+    (re.compile(r"^(  Version:) \S+$"), r"\1 <version>"),
+    (re.compile(r"^(  Session ID:) [0-9a-f-]{36}$"), r"\1 <session-id>"),
+    (re.compile(r"^(  Model:) .+$"), r"\1 <model>"),
     (GRID := re.compile(r"^( *)(?:[⛁⛀⛶⛝] ){9}[⛁⛀⛶⛝]"), r"\1<grid>"),
     (re.compile(r"^(.*?)\d[\d.]*k?(/\d+k tokens \()\d+(%\)$)"), r"\1<n>\2<p>\3"),
-    (re.compile(r"(: )\d[\d.]*k?( tokens \()\d+\.\d(%\)$)"), r"\1<n>\2<p>\3"),
+    (re.compile(r"(: )\d[\d.]*k?( \()<?\d+(?:\.\d)?(%\)$)"), r"\1<n>\2<p>\3"),
+    (re.compile(r"^(  claude-[\w-]+: +)\d+ input, \d+ output, "), r"\1<n> input, <n> output, "),
+    (re.compile(r"^((?:  Estimated cost: |  claude-[\w-]+: ).*)\$0\.0\d{3}(?=\)?$)"), r"\1$<cost>"),
+    (re.compile(r"^( +)\d+ memory files? · \d+ skills?$"), r"\1<n> memory files · <n> skills"),
     (re.compile(r"(Free space: )\d[\d.]*k?( \()\d+\.\d(%\)$)"), r"\1<n>\2<p>\3"),
     (re.compile(r"(└ )\d+( (?:files?|skills?|tools?) · )\d[\d.]*k?( tokens$)"), r"\1<n>\2<n>\3"),
     (re.compile(r"(?<=<grid>   )(?![⛁⛶⛝<]|Estimated)\S.*$"), "<model>"),
@@ -42,7 +45,7 @@ EXCEPTIONS = [
     ("status-line meters: Claude's subscription meters vs pi's provider balances",
      re.compile(r"(?: · [A-Z][\w .]* █+ \d+%(?: ↻ \S+)?)+…?$"), re.compile(r"(?:(?: · [a-z][\w-]* \$\d+(?:\.\d+)?)+(?: · [a-z][\w-]*(?: \$\d*(?:\.\d*)?)?…)?|(?: · [a-z][\w-]*…))$")),
     ("agents view count: other Claude Code sessions on this machine (`← for agents` when there are none)",
-     re.compile(r" · ← (?:\d+ ?a?g?e?n?t?s?|f?o?r? ?a?g?e?n?t?s?)…?$"), None),
+     re.compile(r" · ← (?:\d+ ?a?g?e?n?t?s?|f?o?r? ?a?g?e?n?t?s?)…?(?=$| · ↓ to manage$)"), None),
     ("retry cap: Claude's built-in 10 vs Cuong's settings.json retry.maxRetries 3",
      re.compile(r"(?<=· attempt \d)/10$"), re.compile(r"(?<=· attempt \d)/3$")),
     ("plugin update notice: Claude's marketplace auto-update toast; pi has no plugin marketplace",
@@ -55,7 +58,7 @@ ANYWHERE = [
     ("plugin update notice: Claude's marketplace auto-update toast; pi has no plugin marketplace",
      re.compile(r"(?<=▔) Plugin updated: [^▔]* · Run /reload-plugins to apply (?=▔)"), None),
     ("/mcp tool detail Full name: Claude names a tool mcp__<server>__<tool>; pi registers and calls the same tool as <server>_<tool> (the adapter's toolPrefix \"server\"), which is its real name and the one the model sees",
-     re.compile(r"(?<=^   Full name: )mcp__\w+__\w+$"), re.compile(r"(?<=^   Full name: )\w+_\w+$")),
+     re.compile(r"(?<=^  Full name:  )mcp__\w+__\w+$"), re.compile(r"(?<=^  Full name:  )\w+_\w+$")),
 ]
 
 
@@ -65,13 +68,13 @@ ROWS = [
     ("out-of-scope model warning: the harness pins Haiku 4.5, which is outside Cuong's enabledModels",
      None, re.compile(r"^ Warning: Agent \".*\" using out-of-scope model "), re.compile(r"^\s*$")),
     ("/status account rows: Claude also lists its cross-session bus address (Peer address), this harness's mock API (Auth token, Anthropic base URL) and Anthropic account services (Managed settings (remote), Organization policy, Auto mode server); pi has no bus, no Anthropic account and no managed settings",
-     re.compile(r"^   (?:Peer address|Auth token|Anthropic base URL|Managed settings \(remote\)|Organization policy|Auto mode server):"), None, None),
+     re.compile(r"^  (?:Peer address|Auth token|Anthropic base URL|Managed settings \(remote\)|Organization policy|Auto mode server):"), None, None),
     ("/status Provider row: pi runs many providers and names the active one, which has no counterpart among Claude's account rows",
-     None, re.compile(r"^   Provider:"), None),
+     None, re.compile(r"^  Provider:"), None),
     ("/usage Provider balances: Claude's Session block is followed by nothing here (its plan-usage bars need an Anthropic subscription); pi shows its own provider balances in that slot",
-     None, re.compile(r"^   Provider balances$"), re.compile(r"^(?:\s*|   (?:no provider balance sources configured|[a-z][\w-]* (?:\$[\d.]+|\?)))$")),
-    ("/context Messages row: Claude counts its own local-command results (/status, /usage) as 1k tokens of messages before any model turn; pi keeps no message for a slash command, so a fresh pi session has none",
-     re.compile(r"^ {27}⛁ Messages: "), None, None),
+     None, re.compile(r"^  Provider balances$"), re.compile(r"^(?:\s*|  (?:no provider balance sources configured|[a-z][\w-]* (?:\$[\d.]+|\?)))$")),
+    ("/usage Prompt cache row: Claude tracks its prompt cache per conversation; pi has no prompt-cache tracker",
+     re.compile(r"^  Prompt cache \(main\):"), None, None),
 ]
 
 
@@ -111,7 +114,27 @@ def load(name, side, applied, keep=None):
                 kept.insert(max(0, len(kept) - 1), {"text": "", "runs": []})
             continue
         kept.append(line)
-    return without_menu_filler(kept)
+    return rejoined(without_menu_filler(kept))
+
+
+PLAN_WRAPS = [
+    (re.compile(r"^  ⎿\s{2}Plan saved to:$"), re.compile(r"^     \S+\.md(?: ·(?: /plan(?: to(?: edit)?)?)?)?$")),
+    (re.compile(r"^  ⎿\s{2}Plan saved to: \S+\.md(?: ·(?: /plan(?: to)?)?)?$"), re.compile(r"^     (?:· )?(?:(?:/plan )?to )?edit$")),
+    (re.compile(r"^   ctrl\+g to edit in \S+ ·$"), re.compile(r"^   \S+\.md$")),
+]
+
+
+def rejoined(lines):
+    texts = [line["text"].rstrip() for line in lines]
+    at = next((i for i in range(len(lines) - 1) for head, tail in PLAN_WRAPS if head.search(texts[i]) and tail.search(texts[i + 1])), None)
+    if at is None:
+        return lines
+    text = f"{texts[at]} {texts[at + 1].lstrip()}"
+    joined = [*lines[:at], {"text": text, "runs": lines[at]["runs"] + lines[at + 1]["runs"]}, *lines[at + 2:]]
+    gap = next((i for i in range(1, at) if not texts[i] and not texts[i - 1]), None)
+    if gap is not None and "Plan saved" not in text:
+        joined.insert(gap, {"text": "", "runs": []})
+    return rejoined(joined)
 
 
 MENU_ROW = re.compile(r"^  (?:❯| ) /[a-z]")
@@ -283,6 +306,35 @@ def compare(claude, pi, applied, footer=False):
     return text_diffs, colour_diffs
 
 
+RESIZE_SHIFT = "resized while scrolled up: Claude's virtual list lands on its estimate of the row that held the same text, up to three rows above or below it from run to run; pi lands on the row itself"
+
+
+def without_resize_shift(claude, pi, applied):
+    pill = next((i for i, line in enumerate(claude) if "Jump to bottom (ctrl+End)" in line["text"]), None)
+    if pill is None or len(claude) != len(pi):
+        return pi
+    c, p = ([line["text"].rstrip() for line in side[1:pill]] for side in (claude, pi))
+    if c == p or not any(c[n:] == p[:-n] or c[:-n] == p[n:] for n in (1, 2, 3)):
+        return pi
+    applied.add(RESIZE_SHIFT)
+    return [pi[0], *claude[1:pill + 1], *pi[pill + 1:]]
+
+
+MORE_OUTPUT = re.compile(r"^  ⎿\s{2}… more output \((\S+) in all\) saved to ")
+MORE_OUTPUT_PATH = "full output file: Claude keeps it in the session's tool-results folder, whose long path wraps onto a second row; pi's is in the temp folder and fits on one"
+
+
+def without_output_path(claude, pi, applied):
+    at = [next((i for i, line in enumerate(side) if MORE_OUTPUT.match(line["text"])), None) for side in (claude, pi)]
+    if None in at or at[1] != at[0] + 1 or not re.match(r"^     \S+\.txt$", claude[at[0] + 1]["text"].rstrip()):
+        return claude, pi
+    sizes = [MORE_OUTPUT.match(side[i]["text"]).group(1) for side, i in zip((claude, pi), at)]
+    if sizes[0] != sizes[1]:
+        return claude, pi
+    applied.add(MORE_OUTPUT_PATH)
+    return [*claude[:at[0]], *claude[at[0] + 2:]], [*pi[1:at[1]], *pi[at[1] + 1:]]
+
+
 snaps = sorted(os.path.basename(p)[len("claude-"):-len(".json")] for p in glob.glob(os.path.join(a.out, "claude-*.json")))
 screens = [("final", "claude", "pi")] + [(s, f"claude-{s}", f"pi-{s}") for s in snaps if os.path.exists(os.path.join(a.out, f"pi-{s}.json"))]
 
@@ -303,6 +355,9 @@ for screen, claude_name, pi_name in screens:
             total += 1
             report += [f"## {screen} · gap: {gaps[0]} blank row(s) above the prompt box on Claude's side, {gaps[1]} on pi's (the case wants {gap})", ""]
     c_lines, p_lines = load(claude_name, "claude", applied), load(pi_name, "pi", applied, viewport)
+    c_lines, p_lines = without_output_path(c_lines, p_lines, applied)
+    if screen == "resized-scrolled":
+        p_lines = without_resize_shift(c_lines, p_lines, applied)
     c_names, p_names = menu_names(c_lines), menu_names(p_lines)
     shared = c_names & p_names if c_names and p_names else c_names | p_names
     _, c_body, c_foot = regions(shared_menu(c_lines, shared, applied), bool(viewport))

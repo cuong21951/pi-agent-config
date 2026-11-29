@@ -1,0 +1,32 @@
+{
+ "prompt": "M13 bang run.",
+ "fixture": "findings/m6g/fixture",
+ "pi_mock": true,
+ "session": "findings/m6g/bang.jsonl",
+ "end": "compare the two screens\\.",
+ "steps": [
+  {
+   "until": "ready[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "keys": "/recap"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "compare the two screens\\.",
+   "timeout": 30
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "snap": "recap"
+  }
+ ]
+}

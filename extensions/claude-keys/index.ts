@@ -2,7 +2,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const DOUBLE_TAP_WINDOW_MS = 800;
 const ESC_NOTICE_MS = 1000;
-const ESC_NOTICE = "Esc again to clear";
+const ESC_NOTICE = "esc again to clear";
 const NOTICE_MARGIN = 2;
 
 export function noticeRow(text: string, width: number, paint: (text: string) => string): string {
@@ -85,7 +85,7 @@ if (process.env.CLAUDE_KEYS_SELFTEST) {
 	};
 	check(secondTap(1000, 1600, DOUBLE_TAP_WINDOW_MS) === true, "Claude 2.1.283 clears on a second esc 600 ms after the first ($j window 800 ms, measured)");
 	check(secondTap(1000, 1801, DOUBLE_TAP_WINDOW_MS) === false, "past Claude's 800 ms window the second esc only re-arms");
-	check(noticeRow(ESC_NOTICE, 132, (t) => t) === " ".repeat(112) + "Esc again to clear", "the notice sits right-aligned two columns in, column 112 at 132, like Claude's");
+	check(noticeRow(ESC_NOTICE, 132, (t) => t) === " ".repeat(112) + "esc again to clear", "the notice sits right-aligned two columns in, column 112 at 132, like Claude's");
 	check(secondTap(null, 1000, 600) === false, "no previous tap is not a second tap");
 	check(secondTap(1000, 1500, 600) === true, "tap within window counts as second tap");
 	check(secondTap(1000, 1700, 600) === false, "tap outside window does not count");

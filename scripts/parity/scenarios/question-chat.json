@@ -32,7 +32,7 @@
    "keys": "\r"
   },
   {
-   "until": "(?s)declined to answer questions.*ctx \\d+%",
+   "until": "(?s)eclined to answer Claude's questions.*ctx \\d+%",
    "timeout": 15
   },
   {

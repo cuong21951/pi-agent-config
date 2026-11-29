@@ -74,7 +74,7 @@ export function stringHash(text: string): number {
 }
 
 export function placeholderText(sessionId: string, file = "<filepath>"): string {
-	const examples = ["fix lint errors", "fix typecheck errors", `how does ${file} work?`, `refactor ${file}`, "how do I log an error?", `edit ${file} to...`, `write a test for ${file}`, "create a util logging.py that..."];
+	const examples = ["fix lint errors", "fix typecheck errors", `how does ${file} work?`, `refactor ${file}`, "how do I log an error?", `edit ${file} to…`, `write a test for ${file}`, "create a util logging.py that…"];
 	return `Try "${examples[(Math.abs(stringHash(sessionId)) >>> 8) % examples.length]}"`;
 }
 
@@ -143,14 +143,16 @@ export function pullsQueued(count: number, text: string): boolean {
 export const CLAUDE_ARGUMENT_HINTS: Readonly<Record<string, string>> = {
 	clear: "[name]",
 	compact: "<optional custom summarization instructions>",
+	context: "[all]",
 	effort: "[low|medium|high|xhigh|max|auto]",
 	export: "[filename]",
 	fork: "[prompt]",
+	mcp: "[reconnect|enable|disable [<server>|all]]",
 	model: "[model]",
 	name: "[name]",
 	new: "[name]",
 	plan: "[open|<description>]",
-	resume: "[conversation id or search term]",
+	resume: "[session ID or search term]",
 };
 
 export function argumentHint(text: string, hints: Readonly<Record<string, string>> = CLAUDE_ARGUMENT_HINTS): string | undefined {

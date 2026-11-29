@@ -22,5 +22,5 @@
   "sub:M6G-SUB-FG:model"
  ],
  "claude_model": "fable",
- "pi_mock_model": "claude-fable-5-1"
+ "pi_mock_model": "claude-fable-5-2"
 }

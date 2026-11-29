@@ -107,6 +107,8 @@ const id = (t: string) => t;
 	const { placeholderText, withPlaceholder } = await jiti.import(path.join(here, "index.ts"));
 	assert.equal(placeholderText("abc"), 'Try "fix lint errors"', "Claude 2.1.283's f4r: the example is picked by (|hash(session id)| >>> 8) % 8, hash being its QJ string hash");
 	assert.equal(placeholderText("session-7"), 'Try "how does <filepath> work?"', "another session id lands on another of the eight examples, <filepath> standing in for the example files Claude never collects on win32");
+	const examples = new Set(Array.from({ length: 4000 }, (_, i) => placeholderText(`session-${i}-0123456789`)));
+	assert.ok(examples.has('Try "edit <filepath> to…"') && examples.has('Try "create a util logging.py that…"') && examples.size === 8, "Claude 2.1.332 ends the two open-ended examples with the ellipsis character, not three dots (measured m4a-keys: Try \"edit <filepath> to…\")");
 	const rows = withPlaceholder(["────────────────────────────", "\x1b_pi:c\x07\x1b[7m \x1b[0m                           ", "────────────────────────────"], 'Try "x"');
 	assert.equal(rows[1], '\x1b_pi:c\x07\x1b[2mTry "x"\x1b[22m' + " ".repeat(21), "the empty row becomes the dim example, the hardware cursor marker kept in front and the inverse-video cursor dropped (Claude parks its real cursor on the T)");
 	assert.equal(plain(rows[1]).replace(/\x1b_[^\x07]*\x07/g, "").length, 28, "the row keeps its width");
@@ -169,7 +171,7 @@ const id = (t: string) => t;
 	assert.equal(hintShowing(hint, 1000 + HINT_MS), false, "and is gone at 5 s even though the text is still multi-line");
 	assert.equal(stepHint(hint, true, 9000), hint, "typing a third row does not restart the timer (measured: nothing new on a third row after expiry)");
 	assert.deepEqual(stepHint(hint, false, 2000), NO_HINT, "back to one line removes it and the next multi-line text shows it again (measured: `again` snapshot)");
-	assert.equal(hintShowing({ ...hint, dismissed: true }, 1500), false, "Esc's `Esc again to clear` notice displaces the hint for good (measured: blank at 2.9 s)");
+	assert.equal(hintShowing({ ...hint, dismissed: true }, 1500), false, "Esc's `esc again to clear` notice displaces the hint for good (measured: blank at 2.9 s)");
 	assert.equal(hintRow("notepad", 132, id), " ".repeat(105) + "ctrl+g to edit in Notepad", "right-aligned, two columns from the edge: 105 spaces at 132 like Claude's row");
 }
 

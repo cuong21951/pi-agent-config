@@ -246,10 +246,10 @@ function runResult(resultRenderer, result, options, context, theme = plainTheme)
   const failed = { ...context("mcp-4"), isError: true };
   assert.equal(callRow("mcp-3"), "", "an earlier member of a group draws nothing");
   const merged = callRow("mcp-4", failed);
-  assert.equal(merged, "  Called dse 2 times");
+  assert.equal(merged, "  Called dse 2 times · 1 failed");
   assert.equal(renderCall({}, plainTheme, { ...failed, expanded: true }).render(200).length, 0, "ctrl+o hides the group row");
   assert.match(runResult(renderResult, makeResult("Error: boom", { mode: "call", server: "dse", tool: "write", error: "boom" }), { isPartial: false, expanded: true }, failed), /Error: boom/);
-  console.log("PASS: a failed call inside the group folds into it like Claude 2.1.280; ctrl+o still shows the error");
+  console.log("PASS: a failed call inside the group folds into it and is counted after the sentence like Claude 2.1.326; ctrl+o still shows the error");
   console.log("PASS: grouped MCP calls ->", JSON.stringify(merged), "(first row hidden, ctrl+o restores it)");
 }
 
@@ -308,69 +308,70 @@ function runResult(resultRenderer, result, options, context, theme = plainTheme)
     const rule = "▔".repeat(120);
     assert.deepEqual(trimmedRows(panel), [
       rule,
-      "   Manage MCP servers",
-      "   1 server",
+      "  MCP servers",
+      "  1 server",
       "",
-      "     User MCPs (mcp-config.json)",
-      "   ❯ ✔ parity   2 tools",
+      "    User MCPs (mcp-config.json)",
+      "  ❯ ✔ parity   2 tools",
       "",
-      "   https://code.claude.com/docs/en/mcp for help",
-      "   ↑/↓ to navigate · Enter to confirm · Esc to cancel",
-    ], "list screen matches Claude's captured grouped layout");
+      "  Learn more: https://code.claude.com/docs/en/mcp",
+      "",
+      "  Enter to view · Esc to close",
+    ], "list screen matches Claude 2.1.332's captured grouped layout (2-column indent, Learn more row, two-key hint)");
 
     panel.handleInput("\r");
     assert.deepEqual(trimmedRows(panel), [
       rule,
-      "   Parity MCP Server",
+      "  parity",
+      "  MCP server",
       "",
-      "   Status:           ✔ connected",
-      "   Config location:  mcp-config.json",
-      "   Capabilities: tools",
-      "   Tools: 2 tools",
+      "  Status:           ✔ connected",
+      "  Config location:  mcp-config.json",
+      "  Capabilities:     2 tools",
       "",
-      "   ❯ 1. View tools",
-      "     2. Reconnect",
-      "     3. Disable",
+      "  ❯ View tools",
+      "    Reconnect",
+      "    Disable in this project",
+      "    Back",
       "",
-      "   ↑/↓ to navigate · Enter to select · Esc to back",
-    ], "server actions screen matches Claude's captured Status/Config/Capabilities/Tools + numbered actions");
+      "  ↑/↓ to navigate · Enter to select · Esc to go back",
+    ], "server actions screen matches Claude 2.1.332: server name and `MCP server` subtitle, Capabilities with the tool count, unnumbered actions ending in Back");
 
     panel.handleInput("\r");
     assert.deepEqual(trimmedRows(panel), [
       rule,
-      "   Tools for parity",
-      "   2 tools",
+      "  Tools for parity",
+      "  2 tools",
       "",
-      "   ❯ lookup",
-      "     explode",
+      "  ❯ lookup",
+      "    explode",
       "",
-      "   ↑/↓ to navigate · Enter to select · Esc to back",
-    ], "tools screen matches Claude 2.1.289's bare tool names and its hint, with no description and no direct-tool hint (m6e-mcp-panel)");
+      "  ↑/↓ to navigate · Enter to view · Esc to go back",
+    ], "tools screen matches Claude 2.1.332's bare tool names and its hint, with no description and no direct-tool hint (m6e-mcp-panel)");
 
     panel.handleInput("\r");
     assert.deepEqual(trimmedRows(panel), [
       rule,
-      "   lookup",
-      "   parity",
+      "  lookup",
+      "  parity",
       "",
-      "   Tool name: lookup",
-      "   Full name: parity_lookup",
+      "  Full name:  parity_lookup",
       "",
-      "   Description:",
-      "   Look up the value stored under a key.",
+      "  Description",
+      "  Look up the value stored under a key.",
       "",
-      "   Parameters:",
-      "     ● key (required): string",
+      "  Parameters",
+      "    ● key (required): string",
       "",
-      "   Esc to go back",
-    ], "tool detail screen matches Claude's captured Tool name/Full name/Description/Parameters (pi's own tool-prefix naming, not Claude's mcp__ scheme)");
+      "  Esc to go back",
+    ], "tool detail screen matches Claude 2.1.332: no Tool name row, Full name with two spaces, Description and Parameters without a colon (pi's own tool-prefix naming, not Claude's mcp__ scheme)");
 
     panel.handleInput("\x1b");
-    assert.ok(trimmedRows(panel).includes("   Tools for parity"), "esc from detail goes back to the tools screen");
+    assert.ok(trimmedRows(panel).includes("  Tools for parity"), "esc from detail goes back to the tools screen");
     panel.handleInput("\x1b");
-    assert.ok(trimmedRows(panel).includes("   Parity MCP Server"), "esc from tools goes back to the actions screen");
+    assert.ok(trimmedRows(panel).includes("  parity"), "esc from tools goes back to the actions screen");
     panel.handleInput("\x1b");
-    assert.ok(trimmedRows(panel).includes("   Manage MCP servers"), "esc from actions goes back to the list");
+    assert.ok(trimmedRows(panel).includes("  MCP servers"), "esc from actions goes back to the list");
     console.log("PASS: /mcp list -> actions -> tools -> detail, esc walking back one level at a time");
   }
 
@@ -380,7 +381,7 @@ function runResult(resultRenderer, result, options, context, theme = plainTheme)
     panel.handleInput("\r");
     panel.handleInput("\x1b[B");
     panel.handleInput("\r");
-    assert.ok(trimmedRows(panel).includes("     No parameters."), "a tool with an empty input schema shows \"No parameters.\" instead of an empty list");
+    assert.ok(trimmedRows(panel).includes("    No parameters."), "a tool with an empty input schema shows \"No parameters.\" instead of an empty list");
     console.log("PASS: tool with no declared parameters");
   }
 
@@ -405,9 +406,9 @@ function runResult(resultRenderer, result, options, context, theme = plainTheme)
   {
     const { panel } = buildParityPanel({ dynamic: true });
     const rows = trimmedRows(panel);
-    assert.ok(rows.includes("     Built-in MCPs (always available)"), "a server from the --mcp-config flag groups under Claude's `Built-in MCPs (always available)` (measured 2.1.289 m6e-mcp-panel)");
+    assert.ok(rows.includes("    Other MCPs"), "a server from the --mcp-config flag groups under Claude's `Other MCPs` (measured 2.1.332 m6e-mcp-panel; its changelog moved built-in and --mcp-config servers there)");
     panel.handleInput("\r");
-    assert.ok(trimmedRows(panel).includes("   Config location:  Dynamically configured"), "and its Config location reads `Dynamically configured`, not the file path");
+    assert.ok(trimmedRows(panel).includes("  Config location:  Dynamically configured"), "and its Config location reads `Dynamically configured`, not the file path");
     console.log("PASS: --mcp-config servers read as Claude's dynamic scope");
   }
 
@@ -415,7 +416,7 @@ function runResult(resultRenderer, result, options, context, theme = plainTheme)
     const { panel } = buildParityPanel({ definition: { directTools: ["lookup"] } });
     panel.handleInput("\r");
     panel.handleInput("\r");
-    assert.ok(trimmedRows(panel).includes("   ↑/↓ to navigate · Enter to select · Esc to back · space to toggle direct"), "a server with direct tools keeps pi's `space to toggle direct` hint, which Claude has no counterpart for");
+    assert.ok(trimmedRows(panel).includes("  ↑/↓ to navigate · Enter to view · Esc to go back · space to toggle direct"), "a server with direct tools keeps pi's `space to toggle direct` hint, which Claude has no counterpart for");
     console.log("PASS: direct-tool hint only when the server has direct tools");
   }
 
@@ -424,13 +425,12 @@ function runResult(resultRenderer, result, options, context, theme = plainTheme)
     assert.equal(theme.title("t"), "\x1b[38;2;153;204;255mt\x1b[39m", "titles are Claude's 99ccff, not the theme accent 87afd7");
     assert.equal(theme.selected("t"), "\x1b[38;2;153;204;255mt\x1b[39m", "the selection arrow and name are 99ccff");
     assert.equal(theme.rule("▔"), "\x1b[38;2;153;204;255m▔\x1b[39m", "the modal's upper rule is 99ccff");
-    assert.equal(theme.value("tools"), "\x1b[38;2;255;255;255mtools\x1b[39m", "the Capabilities value is ffffff");
     console.log("PASS: panel colours (m6e-mcp-panel colour runs)");
   }
 
   {
     const { panel } = buildParityPanel({ kind: "project" });
-    assert.ok(trimmedRows(panel).includes("     Project MCPs (mcp-config.json)"), "a project-scoped server groups under \"Project MCPs (path)\"");
+    assert.ok(trimmedRows(panel).includes("    Project MCPs (mcp-config.json)"), "a project-scoped server groups under \"Project MCPs (path)\"");
     console.log("PASS: project-provenance group label");
   }
 }

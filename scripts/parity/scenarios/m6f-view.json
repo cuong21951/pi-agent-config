@@ -29,7 +29,7 @@
       "keys": "\u001b[B"
     },
     {
-      "until": "Enter to view · x to stop",
+      "until": "enter to view · x to stop",
       "timeout": 5
     },
     {
@@ -63,7 +63,7 @@
       "keys": "\u001b[A"
     },
     {
-      "until": "(?m)Enter to view *$",
+      "until": "(?m)enter to view *$",
       "timeout": 5
     },
     {
@@ -101,7 +101,7 @@
       "keys": "\r"
     },
     {
-      "until": "general-purpose › Check files",
+      "until": "(?m)^ *✔ Completed · general-purpose|^ *Progress *$",
       "timeout": 5
     },
     {

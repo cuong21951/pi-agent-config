@@ -52,7 +52,7 @@ export function suggestCommand(commandName: string, knownNames: string[]): strin
 	return bestDistance <= MAX_SUGGEST_DISTANCE ? best : undefined;
 }
 
-export type SlashSubmitOutcome = { kind: "pass" } | { kind: "unknown"; command: string; suggestion?: string };
+export type SlashSubmitOutcome = { kind: "pass" } | { kind: "unknown"; command: string; suggestion?: string; args?: string };
 
 export function resolveSlashSubmit(text: string, knownNames: string[]): SlashSubmitOutcome {
 	if (!text.startsWith("/")) return { kind: "pass" };
@@ -62,7 +62,13 @@ export function resolveSlashSubmit(text: string, knownNames: string[]): SlashSub
 	if (commandName === "") return { kind: "pass" };
 	const lower = commandName.toLowerCase();
 	if (knownNames.some((n) => n.toLowerCase() === lower)) return { kind: "pass" };
-	return { kind: "unknown", command: commandName, suggestion: suggestCommand(commandName, knownNames) };
+	const args = spaceIndex === -1 ? "" : rest.slice(spaceIndex + 1).trim();
+	return { kind: "unknown", command: commandName, suggestion: suggestCommand(commandName, knownNames), ...(args && { args }) };
+}
+
+export function unknownCommandRows(data: { command: string; suggestion?: string; args?: string }): string[] {
+	const rows = [unknownCommandText(data)];
+	return data.args ? [...rows, `Args from unknown skill: ${data.args}`] : rows;
 }
 
 export function unknownCommandText(data: { command: string; suggestion?: string }): string {
@@ -78,8 +84,8 @@ function menuSelection(): unknown {
 export default function (pi: ExtensionAPI) {
 	pi.registerEntryRenderer(UNKNOWN_COMMAND_ENTRY, (entry, _options, theme) => {
 		const paint = paintOf(theme);
-		const data = entry.data as { command: string; suggestion?: string };
-		return view(() => [paint("warning", `● ${unknownCommandText(data)}`)]);
+		const data = entry.data as { command: string; suggestion?: string; args?: string };
+		return view(() => unknownCommandRows(data).flatMap((text, i) => [...(i > 0 ? [""] : []), paint("warning", `● ${text}`)]));
 	});
 
 	pi.registerEntryRenderer(HELP_ENTRY, (_entry, _options, theme) => {
@@ -88,7 +94,7 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	pi.registerCommand("help", {
-		description: "Show pi's shortcut card",
+		description: "Show help and available commands",
 		handler: async (_args, ctx) => {
 			if (!ctx.hasUI) return;
 			pi.appendEntry(HELP_ENTRY, {});
@@ -109,7 +115,7 @@ export default function (pi: ExtensionAPI) {
 			if (outcome.kind === "pass") return undefined;
 			ctx.ui.setEditorText("");
 			prompted.submitted = true;
-			pi.appendEntry(UNKNOWN_COMMAND_ENTRY, { command: outcome.command, suggestion: outcome.suggestion });
+			pi.appendEntry(UNKNOWN_COMMAND_ENTRY, { command: outcome.command, suggestion: outcome.suggestion, args: outcome.args });
 			return { consume: true };
 		});
 	});
@@ -143,6 +149,11 @@ if (process.env.CLAUDE_COMMANDS_SELFTEST) {
 
 	check(unknownCommandText({ command: "totallynotacommand123" }) === "Unknown command: /totallynotacommand123", "no-suggestion wording matches Claude's");
 	check(unknownCommandText({ command: "modle", suggestion: "model" }) === "Unknown command: /modle. Did you mean /model?", "with-suggestion wording matches Claude's");
+
+	const withArgs = resolveSlashSubmit("/show-me  draw the request path ", BUILTIN_COMMAND_NAMES);
+	const alone = resolveSlashSubmit("/totallynotacommand123", BUILTIN_COMMAND_NAMES);
+	check(withArgs.kind === "unknown" && withArgs.args === "draw the request path" && alone.kind === "unknown" && !("args" in alone), "the words after an unknown command are kept as its args, none when it was typed alone");
+	check(unknownCommandRows({ command: "show-me", args: "draw the request path" }).join("|") === "Unknown command: /show-me|Args from unknown skill: draw the request path" && unknownCommandRows({ command: "show-me" }).length === 1, "Claude 2.1.332 adds a second warning row, Args from unknown skill: <args>, when the unknown command had arguments (slash-skill args-result)");
 
 	console.log("\nAll claude-commands checks passed.");
 }

@@ -41,7 +41,7 @@ console.log("PASS: nothing drawn while the questionnaire is open");
 {
   const details = { answers: [{ questionIndex: 0, question: "Pick one", kind: "option", answer: "Alpha" }], cancelled: false };
   const rows = answeredRows(details, tagged);
-  assert.deepEqual(rows, ["<muted>● </muted>User answered Claude's questions:", "<muted>  ⎿ \u00a0· Pick one → Alpha</muted>"]);
+  assert.deepEqual(rows, ["<muted>● </muted>Answered Claude's questions:", "<muted>  ⎿ \u00a0· Pick one → Alpha</muted>"]);
   console.log("PASS: one answer ->", JSON.stringify(rows));
 }
 {
@@ -53,13 +53,13 @@ console.log("PASS: nothing drawn while the questionnaire is open");
     cancelled: false,
   };
   const rows = render(tool.renderResult({ content: [], details }, { expanded: false, isPartial: false }, plain, {}));
-  assert.equal(rows, "● User answered Claude's questions:\n  ⎿ \u00a0· Sheet? → https://x\n     · Trigger? → Scheduled, Manual");
+  assert.equal(rows, "● Answered Claude's questions:\n  ⎿ \u00a0· Sheet? → https://x\n     · Trigger? → Scheduled, Manual");
   console.log("PASS: several answers ->", JSON.stringify(rows));
 }
 {
   const rows = answeredRows({ answers: [], cancelled: true }, plain);
-  assert.deepEqual(rows, ["● User declined to answer questions"]);
-  assert.deepEqual(answeredRows(undefined, plain), ["● User declined to answer questions"]);
+  assert.deepEqual(rows, ["● Declined to answer Claude's questions:"]);
+  assert.deepEqual(answeredRows(undefined, plain), ["● Declined to answer Claude's questions:"]);
   console.log("PASS: declined ->", JSON.stringify(rows));
 }
 {
@@ -161,7 +161,7 @@ console.log("PASS: nothing drawn while the questionnaire is open");
     response.content[0].text,
     "The user asked for more questions before answering. Call ask_user_question again now with further questions about this decision (do not repeat these); do not proceed with the task yet.",
   );
-  assert.deepEqual(answeredRows(result, plain), ["● User declined to answer questions"]);
+  assert.deepEqual(answeredRows(result, plain), ["● Declined to answer Claude's questions:"]);
   console.log("PASS: picking Chat about this with no prior answers ->", JSON.stringify(response.content[0].text));
 }
 {
@@ -174,7 +174,7 @@ console.log("PASS: nothing drawn while the questionnaire is open");
     response.content[0].text,
     'The user asked for more questions before you proceed. So far they answered: "Sheet?"="A". Call ask_user_question again with follow-up questions that build on these answers (do not repeat these); do not start the task yet.',
   );
-  assert.deepEqual(answeredRows(result, plain), ["● User declined to answer questions"]);
+  assert.deepEqual(answeredRows(result, plain), ["● Declined to answer Claude's questions:"]);
   console.log("PASS: picking Chat about this after answering one question ->", JSON.stringify(response.content[0].text));
 }
 {
@@ -372,6 +372,10 @@ console.log("PASS: nothing drawn while the questionnaire is open");
   assert.equal(lines[0], " ● Sheet?", "review row shows the full question text, unstyled, one leading space");
   assert.equal(lines[1], "   \x1b[38;2;51;153;255m→ A\x1b[0m", "review row's arrow+answer are borderAccent-coloured");
   console.log("PASS: review screen answer rows show the full question, borderAccent arrow+answer, matching Claude");
+  const footer = strategy.footerRows(state).flatMap((row) => row.render(80)).map((l) => l.trimEnd());
+  assert.equal(footer.length, strategy.footerRowCount, "the footer renders exactly the rows it advertises");
+  assert.deepEqual(footer, ["", "", "", ""], "no 'Ready to submit your answers?' row: a blank, the two-row picker slot, a trailing blank (Claude 2.1.332)");
+  console.log("PASS: review footer drops 'Ready to submit your answers?' (Claude 2.1.332)");
 }
 {
   const question = { question: "Pick one", header: "Pick", multiSelect: false, options: [{ label: "Red" }, { label: "Blue" }] };
@@ -422,7 +426,7 @@ console.log("PASS: nothing drawn while the questionnaire is open");
   const rows = answeredRows({ answers: [], cancelled: true }, plain, questions);
   assert.deepEqual(
     rows,
-    ["● User declined to answer questions", "  ⎿  · Which colour do you prefer? (Red / Blue)"],
+    ["● Declined to answer Claude's questions:", "  ⎿  · Which colour do you prefer? (Red / Blue)"],
     "declined result lists each asked question with its options in parens, matching Claude's live capture",
   );
   const rendered = render(
@@ -435,10 +439,10 @@ console.log("PASS: nothing drawn while the questionnaire is open");
   );
   assert.equal(
     rendered,
-    "● User declined to answer questions\n  ⎿  · Which colour do you prefer? (Red / Blue)",
+    "● Declined to answer Claude's questions:\n  ⎿  · Which colour do you prefer? (Red / Blue)",
     "renderResult threads context.args.questions into the decline row",
   );
-  assert.deepEqual(answeredRows({ answers: [], cancelled: true }, plain), ["● User declined to answer questions"], "no questions arg -> bare decline line, unchanged");
+  assert.deepEqual(answeredRows({ answers: [], cancelled: true }, plain), ["● Declined to answer Claude's questions:"], "no questions arg -> bare decline line, unchanged");
   console.log("PASS: decline row lists per-question options, matching Claude");
 }
 
@@ -474,16 +478,16 @@ console.log("PASS: nothing drawn while the questionnaire is open");
   assert.deepEqual(
     answeredRows({ answers: [], cancelled: false, afkTimeoutMs: 12_000 }, tagged, questions),
     [
-      "<muted>● </muted>Claude asked:",
+      "<muted>● </muted>Claude asked:",
       "<muted>  ⎿  · Which colour do you prefer? (Red / Blue)</muted>",
-      "     <muted>● No response after 12s — continued without an answer</muted>",
+      "     <muted>● No response after 12s · continued without an answer</muted>",
     ],
     "AFK with nothing picked matches the measured Claude rows",
   );
   const fruits = { questionIndex: 1, question: "Which fruits do you like?", kind: "multi", answer: null, selected: ["Apple"] };
   assert.deepEqual(
     answeredRows({ answers: [fruits], cancelled: false, afkTimeoutMs: 60_000 }, plain, questions),
-    ["● Claude asked:", "  ⎿  · Which fruits do you like? → Apple", "     ● No response after 60s — continued with the answers selected so far"],
+    ["● Claude asked:", "  ⎿  · Which fruits do you like? → Apple", "     ● No response after 60s · continued with the answers selected so far"],
     "AFK with a checked box lists it, as Claude did with Apple checked",
   );
   const nothing = buildQuestionnaireResponse({ answers: [], cancelled: false, afkTimeoutMs: 60_000 }, { questions });

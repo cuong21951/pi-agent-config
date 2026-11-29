@@ -174,7 +174,7 @@ export function planDialogRows(dialog: PlanDialog, width: number, height: number
 		INSET + feedbackRow(options.length, dialog.feedback, dialog.selected === options.length, paint),
 		`        ${paint("muted", FEEDBACK_HINT)}`,
 		"",
-		`   ${paint("muted", `ctrl+g to edit in ${dialog.editor} · ${dialog.path}`)}`,
+		...wrapTextWithAnsi(`ctrl+g to edit in ${dialog.editor} · ${dialog.path}`, Math.max(1, width - 3)).map((line) => `   ${paint("muted", line)}`),
 	];
 	const room = Math.max(0, height - head.length - bottom.length - 1);
 	const total = dialog.planRows.length;
@@ -209,15 +209,16 @@ function planDot(text: string): string {
 	return `${planPaint("●")} ${text}`;
 }
 
-export function approvedRows(planRows: string[], path: string, paint: Paint): string[] {
-	return [planDot("User approved Claude's plan"), paint("muted", `${ELBOW}Plan saved to: ${path} · /plan to edit`), ...planRows.map((row) => HANG + row)];
+export function approvedRows(planRows: string[], path: string, paint: Paint, width: number): string[] {
+	const [saved = "", ...savedRest] = wrapTextWithAnsi(`Plan saved to: ${path} · /plan to edit`, Math.max(1, width - HANG.length));
+	return [planDot("Approved Claude's plan"), paint("muted", ELBOW + saved), ...savedRest.map((line) => paint("muted", HANG + line)), ...planRows.map((row) => HANG + row)];
 }
 
 export function rejectedRows(planRows: string[], measure: (text: string) => number, paint: Paint): string[] {
 	const inner = Math.max(0, ...planRows.map(measure));
 	const edge = (left: string, right: string) => HANG + planPaint(`${left}${"─".repeat(inner + 2)}${right}`);
 	return [
-		paint("muted", ELBOW) + paint("dim", "User rejected Claude's plan:"),
+		paint("muted", ELBOW) + paint("dim", "Rejected Claude's plan:"),
 		edge("╭", "╮"),
 		...planRows.map((row) => `${HANG}${planPaint("│")} ${row}${" ".repeat(Math.max(0, inner - measure(row)))} ${planPaint("│")}`),
 		edge("╰", "╯"),
@@ -351,10 +352,20 @@ if (process.env.CLAUDE_MODES_DIALOG_SELFTEST) {
 	check(exit.length === 9 && plain(exit[3]!) === "   Exit plan mode?" && exit[5] === "    Claude wants to exit plan mode", "empty-plan dialog title and body");
 	check(plain(exit[7]!) === "    ❯ 1. Yes, and switch to default (ask each time) for this session" && plain(exit[8]!) === "      2. No", "empty-plan options four columns in");
 
-	check(plain(approvedRows(["Rename"], "~\\p.md", tag).join("|")) === "● User approved Claude's plan|  ⎿  Plan saved to: ~\\p.md · /plan to edit|     Rename", "approved result row");
-	check(approvedRows([], "x", tag)[0]!.startsWith(`${PLAN_COLOUR}●`), "the approved dot is plan-coloured");
+	check(plain(approvedRows(["Rename"], "~\\p.md", tag, 80).join("|")) === "● Approved Claude's plan|  ⎿  Plan saved to: ~\\p.md · /plan to edit|     Rename", "approved result row");
+	const longPath = "~\\" + "d".repeat(50) + ".md";
+	check(plain(approvedRows([], longPath, tag, 80).slice(1).join("|")) === `  ⎿  Plan saved to: ${longPath} ·|     /plan to edit`, "a saved-plan row longer than the terminal breaks before the next word and hangs under the text, like Claude (m14b plan: the path is 99 columns)");
+	const measuredPath = "~\\.pi\\sandbox\\claude-config\\plans\\plan-how-to-rename-streamed-scone-of-99bbb9e8-5742-4732-ad34-e5a8742dac20.md";
+	const measuredSaved = approvedRows([], measuredPath, tag, 132).slice(1).map(plain);
+	check(measuredSaved.length === 2 && measuredSaved[0]!.length === 132 && measuredSaved[0]!.endsWith(" ·") && measuredSaved[1] === "     /plan to edit", "the 132-column capture of Claude 2.1.332 (m14b plan, 110-character path) breaks the saved-plan row after the dot and hangs /plan to edit, 133 columns would not fit");
+	const measuredHint = planDialogRows({ ...planDialog, path: measuredPath }, 132, 40, tag).slice(-2).map(plain);
+	check(measuredHint[0] === "   ctrl+g to edit in Notepad ·" && measuredHint[1] === `   ${measuredPath}`, "the same path breaks the editor hint after the dot, as in Claude's dialog capture");
+	const modalPath = "~\\" + "d".repeat(60) + ".md";
+	const wrappedModal = planDialogRows({ ...planDialog, path: modalPath }, 80, 30, tag);
+	check(wrappedModal.length === 30 && plain(wrappedModal[28]!) === "   ctrl+g to edit in Notepad ·" && plain(wrappedModal[29]!) === `   ${modalPath}`,"an editor hint longer than the terminal wraps its path onto its own row, like Claude");
+	check(approvedRows([], "x", tag, 80)[0]!.startsWith(`${PLAN_COLOUR}●`), "the approved dot is plan-coloured");
 	const rejected = rejectedRows(["Rename", "", "- one two"], (text) => plain(text).length, tag);
-	check(rejected[0] === "<muted>  ⎿  </muted><dim>User rejected Claude's plan:</dim>", "rejected heading is a grey elbow and dim text");
+	check(rejected[0] === "<muted>  ⎿  </muted><dim>Rejected Claude's plan:</dim>", "rejected heading is a grey elbow and dim text");
 	check(plain(rejected.slice(1).join("|")) ==="     ╭───────────╮|     │ Rename    │|     │           │|     │ - one two │|     ╰───────────╯", "rejected plan sits in a round box sized to the widest row");
 	check(plain(enteredRows(tag).join("|")) === "● Entered plan mode|  Claude is now exploring and designing an implementation approach.", "entered plan mode row");
 	check(plain(exitedRows().join("")) === "● Exited plan mode", "exited plan mode row");

@@ -14,20 +14,20 @@ interface HljsResult {
 type Style = readonly [string, string] | null;
 
 const SCOPES = new Map<string, Style>([
-	["keyword", ["34", "39"]],
+	["keyword", ["94", "39"]],
 	["built_in", ["36", "39"]],
 	["type", ["36;2", "39;22"]],
-	["literal", ["34", "39"]],
+	["literal", ["94", "39"]],
 	["number", ["32", "39"]],
 	["regexp", ["31", "39"]],
 	["string", ["31", "39"]],
 	["subst", null],
 	["symbol", null],
-	["class", ["34", "39"]],
+	["class", ["94", "39"]],
 	["function", ["33", "39"]],
 	["title", null],
 	["title.function", ["33", "39"]],
-	["title.class", ["34", "39"]],
+	["title.class", ["94", "39"]],
 	["params", null],
 	["comment", ["32", "39"]],
 	["doctag", ["32", "39"]],
@@ -38,7 +38,7 @@ const SCOPES = new Map<string, Style>([
 	["meta.string", null],
 	["section", null],
 	["tag", ["90", "39"]],
-	["name", ["34", "39"]],
+	["name", ["94", "39"]],
 	["attr", ["36", "39"]],
 	["attribute", null],
 	["variable", null],
@@ -132,12 +132,12 @@ if (process.env.MARKDOWN_HIGHLIGHT_SELFTEST) {
 		console.log(`ok - ${msg}`);
 	};
 
-	check(resolveStyle("keyword")?.[0] === "34", "a keyword is ansi blue");
+	check(resolveStyle("keyword")?.[0] === "94", "a keyword is ansi bright blue");
 	check(resolveStyle("built_in")?.[0] === "36", "a built-in is ansi cyan");
 	check(resolveStyle("type")?.[0] === "36;2", "a type annotation is dim cyan");
 	check(resolveStyle("title") === null, "a bare title is explicitly uncoloured, not inherited");
 	check(resolveStyle("title.function")?.[0] === "33", "a function's own title is ansi yellow");
-	check(resolveStyle("title.class.inherited")?.[0] === "34", "an unlisted dotted scope falls back one dot level to title.class");
+	check(resolveStyle("title.class.inherited")?.[0] === "94", "an unlisted dotted scope falls back one dot level to title.class");
 	check(resolveStyle("meta.keyword") === null, "meta.keyword is explicitly uncoloured, it does not fall back to meta's grey");
 	check(resolveStyle("mystery") === undefined, "a scope with no map entry and no dot resolves to nothing (inherit ancestor)");
 
@@ -145,7 +145,7 @@ if (process.env.MARKDOWN_HIGHLIGHT_SELFTEST) {
 	const lines = highlightMarkdownFence(add, "typescript");
 	const strip = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, "");
 	check(strip(lines.join("\n")) === add, "the painted lines round-trip to exactly the source, ANSI stripped");
-	check(lines.some((l) => l.includes("\x1b[34mexport\x1b[39m")), "export is keyword blue");
+	check(lines.some((l) => l.includes("\x1b[94mexport\x1b[39m")), "export is keyword bright blue");
 	check(lines.some((l) => l.includes("\x1b[33madd\x1b[39m")), "the function's own title is yellow");
 	const signature = lines.find((l) => l.includes("): "))!;
 	check(signature.includes("): \x1b[36mnumber\x1b[39m {"), "the return type is built-in cyan, not inherited brown from a wrapping function scope");
@@ -161,7 +161,7 @@ if (process.env.MARKDOWN_HIGHLIGHT_SELFTEST) {
 
 	const pySnippet = 'def greet(name):\n    """Say hi."""\n    return f"hi {name}"\n';
 	const py = highlightMarkdownFence(pySnippet, "python").join("\n");
-	check(py.includes("\x1b[34mdef\x1b[39m"), "python's def keyword is ansi blue");
+	check(py.includes("\x1b[94mdef\x1b[39m"), "python's def keyword is ansi bright blue");
 	check(py.includes("\x1b[33mgreet\x1b[39m"), "python's function title is ansi yellow");
 	check(py.includes("\x1b[31m") && strip(py) === pySnippet, "python strings/docstrings paint red and round-trip");
 

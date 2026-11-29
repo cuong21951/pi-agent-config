@@ -11,6 +11,8 @@ const shared = ((globalThis as any).__claudeRows ??= {}) as Record<string, any>;
 const slot = <T>(key: string, make: () => T): T => (shared[key] ??= make()) as T;
 export const finished = slot("finished", () => new Set<string>());
 export const failed = slot("failed", () => new Set<string>());
+export const aborted = slot("aborted", () => new Set<string>());
+export const declined = slot("declined", () => new Set<string>());
 export const retried = slot("retried", () => new Set<number>());
 const order = slot("order", () => [] as string[]);
 const position = slot("position", () => new Map<string, number>());
@@ -48,6 +50,7 @@ const BACKGROUND_HINT = "(ctrl+b to run in background)";
 const ACTIVITY_CHARS = 50;
 const THOUGHT_HINT_LINES = 10;
 const ELBOW = "  ⎿  ";
+const RESULT_ELBOW = "  ⎿ \u00a0";
 const HANG = " ".repeat(ELBOW.length);
 const GUTTER = "  ";
 
@@ -334,17 +337,25 @@ function thoughtTime(group: string[], active: boolean, now: number): number {
 	return base + Math.min(THOUGHT_CAP_MS, Math.max(0, now - Math.max(since, last)));
 }
 
-function shellCount(group: string[], unclassified: (member: string) => boolean, classified: (member: string) => boolean): number {
+function shellCount(group: string[], unclassified: (member: string) => boolean, classified: (member: string) => boolean, active: boolean): number {
 	let before = 0;
 	let peak = 0;
 	for (let i = 0; i < group.length; i++) {
 		if (i > 0 && classified(group[i])) peak = Math.max(peak, before + 1);
 		if (unclassified(group[i])) before++;
 	}
-	return Math.max(peak, before);
+	return active ? Math.max(peak, before) : before;
+}
+
+function cut(member: string): boolean {
+	const kind = kinds.get(member);
+	return (aborted.has(member) || declined.has(member)) && (kind === "bash" || kind?.startsWith("mcp:") === true);
 }
 
 function sentence(group: string[], active: boolean, bold: (text: string) => string, now: number): string {
+	const notRun = group.filter((member) => cut(member) && declined.has(member)).length;
+	const noResult = group.filter((member) => cut(member) && !declined.has(member)).length;
+	group = group.filter((member) => !cut(member));
 	const bashReadonly = (member: string): Kind | undefined =>
 		kinds.get(member) === "bash" ? bashReadonlyKind(String(inputs.get(member)?.command ?? "")) : undefined;
 	const unclassifiedBash = (member: string): boolean => kinds.get(member) === "bash" && bashReadonly(member) === undefined;
@@ -366,9 +377,16 @@ function sentence(group: string[], active: boolean, bold: (text: string) => stri
 	const others = count("other");
 	if (others > 0) called.push(`${call} ${bold(String(others))} ${others === 1 ? "tool" : "tools"}`);
 	const thinking = count("thought") > 0 ? [`${active ? "thinking" : "thought"} for ${bold(duration(Math.max(1000, thoughtTime(group, active, now))))}`] : [];
-	const bashCount = shellCount(group, unclassifiedBash, classifiedShell);
+	const bashCount = shellCount(group, unclassifiedBash, classifiedShell, active);
 	const bash = bashCount > 0 ? [`${active ? "running" : "ran"} ${bold(String(bashCount))} ${bashCount === 1 ? "shell command" : "shell commands"}`] : [];
-	return [...thinking, ...clauses(LEADING), ...called, ...bash].join(", ").replace(/^./, (first) => first.toUpperCase());
+	const parts = [...thinking, ...clauses(LEADING), ...called, ...bash];
+	const skipped = (verb: string, n: number) => {
+		const noun = parts.length > thinking.length ? "other call" : "call";
+		if (n > 0) parts.push(`${verb} ${bold(String(n))} ${n === 1 ? noun : `${noun}s`}`);
+	};
+	skipped("no result recorded for", noResult);
+	skipped("did not run", notRun);
+	return parts.join(", ").replace(/^./, (first) => first.toUpperCase());
 }
 
 // ponytail: null = not part of a group (draw the tool's own row); "" = a hidden member (draw nothing).
@@ -470,10 +488,24 @@ function backgroundable(group: string[], now: number): boolean {
 	return !viewingAgent() && group.some((id) => running(id) && tools.get(id) === "bash" && now - (startedAt.get(id) ?? now) >= BACKGROUND_HINT_AFTER_MS);
 }
 
+function failedRow(group: string[], brush: Brush): string {
+	const n = group.filter((member) => failed.has(member) && !aborted.has(member) && !declined.has(member)).length;
+	return n > 0 ? brush.fg("muted", " · ") + brush.fg("error", `${n} failed`) : "";
+}
+
+function cutRows(group: string[], width: number, brush: Brush): string[] {
+	const calls = group.filter(cut);
+	const shown = calls.find((member) => !declined.has(member)) ?? calls[0];
+	const hint = shown === undefined ? undefined : described(shown).hint;
+	if (hint === undefined) return [];
+	const room = Math.max(1, width - RESULT_ELBOW.length);
+	return wrapWords(hint, room).map((line, i) => brush.fg("muted", (i === 0 ? RESULT_ELBOW : HANG) + line));
+}
+
 export function groupRow(id: string, width: number, brush: Brush, now = Date.now()): string[] {
 	const group = dropped.has(id) ? null : groupOf(id);
 	if (!group || group[group.length - 1] !== id) return [];
-	if (!isActive(group)) return [brush.fg("muted", GUTTER + sentence(group, false, brush.bold, now))];
+	if (!isActive(group)) return [brush.fg("muted", GUTTER + sentence(group, false, brush.bold, now)) + failedRow(group, brush), ...cutRows(group, width, brush)];
 	const task = taskFor(group);
 	const anchor = runningAnchor(group);
 	const elapsed = anchor !== undefined && now - anchor >= ELAPSED_SHOWN_AFTER_MS ? brush.fg("muted", ` · ${duration(now - anchor)}`) : "";
@@ -562,6 +594,7 @@ export function seed(entries: Iterable<Entry>): void {
 		if (message?.role === "toolResult" && message.toolCallId) {
 			finished.add(message.toolCallId);
 			if (message.isError) failed.add(message.toolCallId);
+			noteOutcome(message.toolCallId, resultText({ content: typeof message.content === "string" ? [] : message.content }));
 		}
 		if (!Number.isNaN(at)) previousAt = at;
 	}
@@ -569,6 +602,11 @@ export function seed(entries: Iterable<Entry>): void {
 
 function resultText(result: { content?: Array<{ type: string; text?: string }> } | undefined): string {
 	return (result?.content ?? []).map((block) => (block.type === "text" ? block.text ?? "" : "")).join("\n");
+}
+
+function noteOutcome(id: string, text: string): void {
+	if (isAbort(text)) aborted.add(id);
+	else if (isRejected(text)) declined.add(id);
 }
 
 function lineCount(text: string): number {
@@ -640,6 +678,8 @@ export function track(pi: { on: (event: string, handler: (event: any, ctx: any) 
 	pi.on("tool_execution_start", (event) => {
 		finished.delete(event.toolCallId);
 		failed.delete(event.toolCallId);
+		aborted.delete(event.toolCallId);
+		declined.delete(event.toolCallId);
 		tools.set(event.toolCallId, event.toolName);
 		inputs.set(event.toolCallId, event.args ?? {});
 	});
@@ -650,6 +690,7 @@ export function track(pi: { on: (event: string, handler: (event: any, ctx: any) 
 		join(event.toolCallId, event.toolName, inputs.get(event.toolCallId) ?? {});
 		finished.add(event.toolCallId);
 		if (event.isError || EXIT_CODE.test(resultText(event.result))) failed.add(event.toolCallId);
+		noteOutcome(event.toolCallId, resultText(event.result));
 		repaintAll();
 	});
 }
@@ -695,8 +736,8 @@ if (process.env.CLAUDE_ROWS_SELFTEST) {
 	run("gitmv", "bash", { command: "git -C . mv src/util.ts src/helpers.ts 2>&1 || mv src/util.ts src/helpers.ts" }, "fatal: not a git repository");
 	run("lssrc", "ls", { path: "src" }, "app.ts\nhelpers.ts");
 	check(
-		summaryFor("lssrc") === "  Listed 1 directory, ran 2 shell commands",
-		"a bash call is exactly 1 shell command no matter how many || / ; / && segments it chains, and pi's ls tool (Bash `ls` to Claude) joining after it peaks the count at 2 (shell-credit replay case E, Claude 2.1.280)",
+		summaryFor("lssrc") === "  Listed 1 directory, ran 1 shell command",
+		"a bash call is exactly 1 shell command no matter how many || / ; / && segments it chains, and pi's ls tool (Bash `ls` to Claude) joining after it adds none once the group settles (shell-credit replay case E, Claude 2.1.332)",
 	);
 	calls.agent_start({}, {});
 	run("buildcheck", "bash", { command: "ls; cat package.json 2>/dev/null; npx tsc --noEmit 2>&1 | head -30" }, "no errors");
@@ -719,8 +760,8 @@ if (process.env.CLAUDE_ROWS_SELFTEST) {
 	run("companiongrep", "grep");
 	run("companioncat", "bash", { command: "cat src/util.ts" }, "export function clamp() {}");
 	check(
-		summaryFor("companioncat") === "  Searched for 1 pattern, read 1 file, ran 1 shell command",
-		"the same classified bash call also earns the shell-command credit once it shares its group with anything else (Claude 2.1.280)",
+		summaryFor("companioncat") === "  Searched for 1 pattern, read 1 file",
+		"a classified bash call sharing its group earns no shell-command credit once the group settles (plan case, Claude 2.1.332)",
 	);
 	calls.agent_start({}, {});
 	run("listcat", "bash", { command: "ls src/ 2>/dev/null; cat src/util.ts 2>/dev/null" }, "app.ts\nutil.ts\nexport function clamp() {}");
@@ -943,5 +984,18 @@ if (process.env.CLAUDE_ROWS_SELFTEST) {
 	calls.message_end({ message: { role: "user" } }, {});
 	run("steer2", "read");
 	check(summaryFor("steer1") === "  Read 1 file" && summaryFor("steer2") === "  Read 1 file", "a message sent while the turn runs breaks the group like a new prompt: Claude draws its row after the group's sentence, the later calls start a sentence of their own (m4b-queued-message, 2.1.289)");
+	calls.agent_start({}, {});
+	run("fl1", "bash", { command: "false" }, "Command exited with code 1", true);
+	calls.agent_end({}, {});
+	check(groupRow("fl1", 80, tagged, 0).join("|") === "<muted>  Ran <b>1</b> shell command</muted><muted> · </muted><error>1 failed</error>", "a settled group names its failed calls after a grey dot: Claude's \"· 1 failed\" in the error colour (mcp, m4d-bash-rows, Claude 2.1.326)");
+	calls.agent_start({}, {});
+	run("fl2", "read");
+	run("fl3", "bash", { command: "sleep 20 && echo finished" }, "Command aborted", true);
+	calls.agent_end({}, {});
+	check(groupRow("fl3", 80, plain, 0).join("|") === "  Read 1 file, no result recorded for 1 other call|  ⎿ \u00a0$ sleep 20 && echo finished", "an interrupted bash call leaves \"ran\" for \"no result recorded for N call\" and shows its command (interrupt, Claude 2.1.332)");
+	calls.agent_start({}, {});
+	run("fl4", "bash", { command: "echo parity > marker.txt" }, "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.", true);
+	calls.agent_end({}, {});
+	check(groupRow("fl4", 80, plain, 0).join("|") === "  Did not run 1 call|  ⎿ \u00a0$ echo parity > marker.txt", "a declined bash call is \"did not run N call\" with its command, and not a failed one (m2-permission-decline, Claude 2.1.332)");
 	console.log("ok - claude-tools rows");
 }

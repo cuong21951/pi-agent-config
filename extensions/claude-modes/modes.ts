@@ -68,7 +68,7 @@ const SLUG_NOUNS = ["cosmos", "newell", "iverson", "nautilus", "peach", "brooks"
 export type Pick = (count: number) => number;
 
 export function planSlug(prompt: string, pick: Pick): string {
-	const words = prompt.split(/\s+/).filter(Boolean).slice(0, 4).join(" ").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/^-+|-+$/g, "");
+	const words = prompt.split(/\s+/).filter(Boolean).slice(0, 4).join(" ").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 30).replace(/^-+|-+$/g, "");
 	const word = (list: string[]) => list[pick(list.length)]!;
 	const tail = words ? [word(SLUG_ADJECTIVES), word(SLUG_NOUNS)] : [word(SLUG_ADJECTIVES), word(SLUG_VERBS), word(SLUG_NOUNS)];
 	return [words, ...tail].filter(Boolean).join("-");
@@ -216,7 +216,7 @@ export function rejectedResult(feedback: string): string {
 }
 
 const READ_ONLY_BASH =
-	/^\s*(ls|pwd|echo|cat|head|tail|wc|file|stat|which|whoami|date|env|printenv|grep|rg|find|fd|tree|diff|du|df|node --version|npm ls|npm view|py(thon)? --version|git (status|log|diff|show|branch|remote|config --get|rev-parse|ls-files))\b/;
+	/^\s*(cd|ls|pwd|echo|cat|head|tail|wc|file|stat|which|whoami|date|env|printenv|grep|rg|find|fd|tree|diff|du|df|node --version|npm ls|npm view|py(thon)? --version|git (status|log|diff|show|branch|remote|config --get|rev-parse|ls-files))\b/;
 
 // ponytail: rtk-bash rewrites every command to `rtk <cmd>`, so the allowlist must see through it.
 const WRAPPERS = /^\s*(rtk(\s+proxy)?|command|time|nice(\s+-n\s*-?\d+)?)\s+/;
@@ -227,7 +227,7 @@ function unwrap(segment: string): string {
 	return out;
 }
 
-const WRITE_REDIRECT = />>?(?!&)/;
+const WRITE_REDIRECT = />(?!>?(?:&|\s*\/dev\/null(?![\w.\/-])))/;
 
 export function bashIsReadOnly(command: string): boolean {
 	const segments = command.split(/&&|\|\||;|\|/);
@@ -302,7 +302,7 @@ if (process.env.CLAUDE_MODES_SELFTEST) {
 	let draws = 0;
 	check(freshPlanSlug("Plan how", () => (draws++, 0), () => true) === "plan-how-logical-cosmos" && draws === 20, "after ten taken draws the last one is used, as Claude gives up after oe = 10");
 	check(planSlug("Fix: the  Login!! flow now please", first) === "fix-the-login-flow-logical-cosmos", "punctuation and runs of spaces collapse to single dashes");
-	check(planSlug("x".repeat(60), first) === `${"x".repeat(40)}-logical-cosmos`, "the prompt part is cut at 40 characters");
+	check(planSlug("x".repeat(60), first) === `${"x".repeat(30)}-logical-cosmos`, "the prompt part is cut at 30 characters (Claude 2.1.332, names that end in the session id)");
 
 	check(editorName("notepad") === "Notepad" && editorName("C:\\Windows\\notepad.exe") === "Notepad", "notepad is Claude's Notepad");
 	check(editorName("code --wait") === "VS Code" && editorName("/usr/bin/vim") === "Vim", "known editors use Claude's display names");
@@ -331,6 +331,8 @@ if (process.env.CLAUDE_MODES_SELFTEST) {
 	check(!bashIsReadOnly("echo parity > marker.txt"), "a redirect makes an allowlisted command a write");
 	check(!bashIsReadOnly("echo hi >> log.txt"), "append redirect is a write too");
 	check(bashIsReadOnly("ls 2>&1"), "an fd merge is not a file redirect");
+	check(bashIsReadOnly("cd src && grep -rn x . 2>/dev/null; ls 2>>/dev/null"), "cd and a redirect to /dev/null write nothing (Claude 2.1.332 runs them in plan mode)");
+	check(!bashIsReadOnly("ls >/dev/null2") && !bashIsReadOnly("ls >> /dev/nullx") && !bashIsReadOnly("cd src && rm x"), "a file next to /dev/null and a write after cd still count");
 	check(bashIsReadOnly("echo hi"), "echo without a redirect stays read-only");
 	check(gate("plan", "bash", "rtk git status").action === "allow", "plan allows rtk-wrapped read-only bash");
 	check(gate("acceptEdits", "bash", "rtk git status").action === "allow", "accept edits does not ask for rtk-wrapped read-only bash");

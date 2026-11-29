@@ -55,8 +55,25 @@ export function withShells(mode: string, shells?: string): string {
 	return shells ? `${mode.replace(CYCLE_HINT, "\x1b[0m")}${sgr("38;2;153;153;153", SEPARATOR)}${sgr("38;2;0;204;204", shells)}` : mode;
 }
 
-export function composeModeRow(mode: string, width: number, voice?: string, tasksHint?: string): string {
-	const left = tasksHint ? `${mode}${sgr("38;2;153;153;153", SEPARATOR)}${tasksHint}` : mode;
+const INTERRUPT_HINT = "esc to interrupt";
+const STOP_HINT = "esc to stop";
+const MANAGE_HINT = "↓ to manage";
+const VIEW_TASKS_HINT = "enter to view tasks";
+const FOCUSED_PILL = "\x1b[7m";
+
+const grey = (text: string) => sgr("38;2;153;153;153", text);
+
+export function escapeHint(busy: boolean, viewingLiveAgent: boolean): string | undefined {
+	return viewingLiveAgent ? STOP_HINT : busy ? INTERRUPT_HINT : undefined;
+}
+
+export function trailingHints(tasksHint: string | undefined, escape: string | undefined, shells: string | undefined, fleetCount: number): string[] {
+	const manage = shells?.includes(FOCUSED_PILL) ? VIEW_TASKS_HINT : MANAGE_HINT;
+	return [tasksHint, escape ? grey(escape) : undefined, shells || fleetCount > 0 ? grey(manage) : undefined].filter((hint): hint is string => Boolean(hint));
+}
+
+export function composeModeRow(mode: string, width: number, voice?: string, hints: string[] = []): string {
+	const left = hints.reduce((row, hint) => `${row}${grey(SEPARATOR)}${hint}`, mode);
 	if (!voice) return truncateToWidth(left, width, "…");
 	const gap = width - plainWidth(left) - plainWidth(voice);
 	return gap < 1 ? truncateToWidth(left, width, "…") : `${left}${" ".repeat(gap)}${voice}`;
@@ -93,7 +110,7 @@ export function contextPercent(usage: Usage | undefined, contextWindow: number |
 	return Math.min(100, Math.max(0, Math.round((promptTokens(usage) / contextWindow) * 100)));
 }
 
-type FleetRegistry = { fleetLines?: (width: number, theme: unknown) => string[]; fleetHint?: (theme: unknown) => string | undefined };
+type FleetRegistry = { fleetLines?: (width: number, theme: unknown) => string[]; fleetHint?: (theme: unknown) => string | undefined; agentView?: () => { running: boolean } | undefined };
 
 export function fleetRegistry(): FleetRegistry | undefined {
 	return (globalThis as Record<symbol, unknown>)[Symbol.for("pi-subagents:manager")] as FleetRegistry | undefined;
@@ -105,7 +122,7 @@ export function footerRows(line: string, modeRow: string | undefined, fleetHint:
 }
 
 const TRANSCRIPT_STATUS = "verbose ";
-const TRANSCRIPT_KEYS = "↑↓ scroll · v to open in notepad · ? for shortcuts";
+const TRANSCRIPT_KEYS = "↑/↓ to scroll · v to open in notepad · ? for shortcuts";
 
 export function transcriptOn(): boolean {
 	return (globalThis as { __claudeTranscript?: boolean }).__claudeTranscript === true;
@@ -134,6 +151,16 @@ export function transcriptKey(data: string): "exit" | "swallow" | undefined {
 export default function (pi: ExtensionAPI) {
 	let usage: Usage | undefined;
 	let dialogOpen = false;
+	let busy = false;
+	let requestRender = () => {};
+	pi.on("agent_start", () => {
+		busy = true;
+		requestRender();
+	});
+	pi.on("agent_settled", () => {
+		busy = false;
+		requestRender();
+	});
 	pi.on("ui_prompt_start", (event) => {
 		if (event.kind === "custom") dialogOpen = true;
 	});
@@ -155,13 +182,13 @@ export default function (pi: ExtensionAPI) {
 			if (key === "exit") ctx.ui.setToolsExpanded(false);
 			return key ? { consume: true } : undefined;
 		});
-		ctx.ui.setFooter((_tui, theme, footerData) => {
+		ctx.ui.setFooter((tui, theme, footerData) => {
 			const paint: Paint = (role, text) => theme.fg(role as never, text);
+			requestRender = () => tui.requestRender();
 			return {
 				render(fullWidth: number) {
 					if (dialogOpen) return [];
 					if (transcriptOn()) return transcriptRows(fullWidth, paint);
-					if (bangTyped()) return [GUTTER + paint("bashMode", BANG_HINT)];
 					const width = Math.max(1, fullWidth - GUTTER.length);
 					const statuses = footerData.getExtensionStatuses();
 					const line = composeFooter(
@@ -174,10 +201,13 @@ export default function (pi: ExtensionAPI) {
 						paint,
 						width,
 					);
+					if (bangTyped()) return footerRows(line, paint("bashMode", BANG_HINT), undefined, []);
 					const mode = statuses.get(MODE_STATUS);
+					const shells = statuses.get(SHELLS_STATUS);
 					const fleet = fleetRegistry();
 					const fleetLines = fleet?.fleetLines?.(fullWidth, theme) ?? [];
-					const modeRow = mode ? composeModeRow(withShells(mode, statuses.get(SHELLS_STATUS)), width, statuses.get(VOICE_STATUS), fleetLines.length === 0 ? statuses.get(TASKS_HINT_STATUS) : undefined) : undefined;
+					const hints = trailingHints(fleetLines.length === 0 ? statuses.get(TASKS_HINT_STATUS) : undefined, escapeHint(busy, fleet?.agentView?.()?.running === true), shells, fleetLines.length);
+					const modeRow = mode ? composeModeRow(withShells(mode, shells), width, statuses.get(VOICE_STATUS), hints) : undefined;
 					return footerRows(line, modeRow, fleet?.fleetHint?.(theme), fleetLines);
 				},
 				invalidate() {},
@@ -225,14 +255,23 @@ if (process.env.CLAUDE_FOOTER_SELFTEST) {
 	check(voiceRow.endsWith("listening…\x1b[0m") && plainWidth(voiceRow) === 80, "voice slot sits on the right at the same width");
 	check(composeModeRow("⏵⏵ accept edits on (shift+tab to cycle)", 40, "listening…") === "⏵⏵ accept edits on (shift+tab to cycle)", "too narrow for the voice slot = mode only");
 	check(visibleStatuses(new Map([["voice", "listening…"], ["api-balance", "x $1"]]), plain).join("|") === "x $1", "voice status stays out of line one");
-	const hintRow = composeModeRow("⏵⏵ bypass permissions on (shift+tab to cycle)", 80, undefined, "\x1b[38;2;153;153;153m/tasks to see subagents\x1b[0m");
+	const hintRow = composeModeRow("⏵⏵ bypass permissions on (shift+tab to cycle)", 80, undefined, ["\x1b[38;2;153;153;153m/tasks to see subagents\x1b[0m"]);
 	check(bare(hintRow) === "⏵⏵ bypass permissions on (shift+tab to cycle) · /tasks to see subagents", "the tasks-to-see-subagents hint joins the mode with Claude's separator");
 	check(hintRow.includes("\x1b[38;2;153;153;153m \xB7 \x1b[0m"), "the separator before the hint is grey 999999, like the rest of that trailing segment in Claude 2.1.280");
 	check(composeModeRow("⏵⏵ bypass permissions on (shift+tab to cycle)", 80) === "⏵⏵ bypass permissions on (shift+tab to cycle)", "no tasks-hint status = mode row unchanged");
 	const shellRow = withShells("\x1b[38;2;255;102;102m⏵⏵ bypass permissions on\x1b[39m\x1b[38;2;153;153;153m (shift+tab to cycle)\x1b[39m", "1 shell");
 	check(bare(shellRow) === "⏵⏵ bypass permissions on · 1 shell" && shellRow.includes("\x1b[38;2;0;204;204m1 shell"), "a running background shell swaps the cycle hint for Claude's cyan 1 shell pill (m6a-measure-bg: · 1 shell in 00cccc)");
 	check(withShells("⏵⏵ bypass permissions on (shift+tab to cycle)") === "⏵⏵ bypass permissions on (shift+tab to cycle)", "no shell = mode row unchanged");
-	const hintAndVoiceRow = composeModeRow("mode", 40, "voice", "hint");
+	const cycle = "⏵⏵ bypass permissions on (shift+tab to cycle)";
+	const interruptRow = composeModeRow(cycle, 132, undefined, trailingHints("/tasks to see subagents", escapeHint(true, false), undefined, 0));
+	check(bare(interruptRow) === `${cycle} · /tasks to see subagents · esc to interrupt` && interruptRow.includes("\x1b[38;2;153;153;153mesc to interrupt\x1b[0m"), "while a turn runs the mode row ends in a grey esc to interrupt, after the tasks hint (m4a spinner states: every captured spinner has it, none without)");
+	check(escapeHint(true, true) === "esc to stop" && escapeHint(false, true) === "esc to stop" && escapeHint(false, false) === undefined, "while a running agent is viewed Esc stops that agent (m6f-view view-nosel)");
+	check(trailingHints(undefined, undefined, undefined, 0).length === 0, "no turn, no shell, no agent list = no trailing hint");
+	check(bare(composeModeRow(withShells(cycle, "1 shell"), 132, undefined, trailingHints(undefined, undefined, "1 shell", 0))) === "⏵⏵ bypass permissions on · 1 shell · ↓ to manage", "a running shell adds ↓ to manage after its pill (m6a-ctrlb backgrounded)");
+	check(bare(composeModeRow(withShells(cycle, "\x1b[7m1 shell\x1b[27m"), 132, undefined, trailingHints(undefined, undefined, "\x1b[7m1 shell\x1b[27m", 0))).endsWith(" · 1 shell · enter to view tasks"), "with the pill focused the hint turns to enter to view tasks (m6a-details focus)");
+	check(bare(composeModeRow(cycle, 132, undefined, trailingHints(undefined, undefined, undefined, 2))) === `${cycle} · ↓ to manage`, "a visible agent list adds ↓ to manage without a shell (agent waiting)");
+	check(bare(composeModeRow(withShells(cycle, "1 shell"), 132, undefined, trailingHints(undefined, escapeHint(true, false), "1 shell", 0))) === "⏵⏵ bypass permissions on · 1 shell · esc to interrupt · ↓ to manage", "esc to interrupt comes before ↓ to manage, like Claude's footer list order");
+	const hintAndVoiceRow = composeModeRow("mode", 40, "voice", ["hint"]);
 	check(bare(hintAndVoiceRow).startsWith("mode \xB7 hint") && bare(hintAndVoiceRow).endsWith("voice") && plainWidth(hintAndVoiceRow) === 40, "the hint sits left of the mode, voice still flush right at the same width");
 	check(visibleStatuses(new Map([["tasks-hint", "/tasks to see subagents"], ["api-balance", "x $1"]]), plain).join("|") === "x $1", "tasks-hint stays out of line one, like modes and voice");
 	const prompt = { type: "message", message: { role: "user" } };
@@ -251,7 +290,7 @@ if (process.env.CLAUDE_FOOTER_SELFTEST) {
 	delete (globalThis as Record<symbol, unknown>)[Symbol.for("pi-subagents:manager")];
 	const bar = transcriptRows(132, plain);
 	check(bar.length === 2 && bar[0] === `\x1b[2m${"─".repeat(132)}\x1b[22m`, "ctrl+o: a dim rule edge to edge where the prompt box was, after the one blank row the transcript already ends with (an overflowing view in m4d-bash-rows: Claude's done line, one blank, the rule)");
-	check(bar[1] === `  Showing detailed transcript · ctrl+o to toggle · ↑↓ scroll · v to open in notepad · ? for shortcuts${" ".repeat(23)}verbose `, "the hint row is Claude 2.1.283's, with verbose flush right one column in (measured m5a-measure-ctrlo)");
+	check(bar[1] === `  Showing detailed transcript · ctrl+o to toggle · ↑/↓ to scroll · v to open in notepad · ? for shortcuts${" ".repeat(19)}verbose `, "the hint row is Claude 2.1.283's, with verbose flush right one column in (measured m5a-measure-ctrlo)");
 	check(transcriptRows(90, plain)[1].startsWith("  Showing detailed transcript · ctrl+o to toggle · ? for shortcuts ") && visibleWidth(transcriptRows(90, plain)[1]) === 90, "too narrow for the scroll keys: Claude's mN keeps only ? for shortcuts");
 	check(transcriptKey("q") === "exit" && transcriptKey("\x1b") === "exit" && transcriptKey("x") === "swallow" && transcriptKey("\x1b[A") === "swallow" && transcriptKey("\x0f") === undefined && transcriptKey("\x03") === undefined, "q and esc leave the transcript; typing goes nowhere; ctrl+o and ctrl+c still reach pi");
 	console.log("\nAll claude-footer checks passed.");

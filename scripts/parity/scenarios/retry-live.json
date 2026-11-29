@@ -5,7 +5,7 @@
  ],
  "steps": [
   {
-   "until": "Retrying in",
+   "until": "retrying",
    "timeout": 60
   },
   {

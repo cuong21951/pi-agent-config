@@ -322,6 +322,8 @@ def event_count(blocks):
     return 2 + sum(3 + len(chunks(b.get("text") or b.get("thinking") or "")) for b in blocks)
 
 
+RECAP_ASK = "The user stepped away and is coming back."
+RECAP_REPLY = "Goal is to keep the recap row identical in both harnesses, and the shell commands already ran without errors. Next is to compare the two screens."
 failures = {}
 lock = threading.Lock()
 
@@ -354,6 +356,9 @@ class Handler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         if "count_tokens" in self.path:
             return self.send_json(200, {"input_tokens": a.context_tokens or 1000})
+        if RECAP_ASK in json.dumps((body.get("messages") or [{}])[-1].get("content"), ensure_ascii=False):
+            log({"kind": "recap"})
+            return self.stream(body, [{"type": "text", "text": RECAP_REPLY}], "end_turn")
         tools = [t.get("name") for t in body.get("tools", [])]
         main_tool = "read" if a.pi else "Read"
         if "web_search" in tools and main_tool not in tools:

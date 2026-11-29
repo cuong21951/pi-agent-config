@@ -71,6 +71,13 @@ export function displayOutput(output: string, readHead: (path: string) => string
 	return (readHead(note[1]) ?? body.slice(0, note.index)).slice(0, CLAUDE_BASH_MAX_CHARS);
 }
 
+export function moreOutputNote(output: string, sizeOf: (path: string) => number | undefined, shortPath: (path: string) => string): string | undefined {
+	const note = output.replace(EXIT_STATUS, "").match(FULL_OUTPUT_NOTE);
+	const size = note ? sizeOf(note[1]) : undefined;
+	if (!note || size === undefined || size <= CLAUDE_BASH_MAX_CHARS) return undefined;
+	return `… more output (${(size / 1024).toFixed(1).replace(/\.0$/, "")}KB in all) saved to ${shortPath(note[1])}`;
+}
+
 export function resultLines(output: string, exitCode: number | null, expanded: boolean, s: Style): string[] | null {
 	if (!expanded || isAbort(output)) return null;
 	const failed = exitCode !== 0 && exitCode !== null;
@@ -118,6 +125,9 @@ if (process.env.INTENT_TOOLS_SELFTEST) {
 	check(displayOutput(tail, () => undefined) === "8000\r\n9999","a missing full output file falls back to pi's kept tail without its bracket");
 	check(displayOutput("x\n\n[Showing lines 1-1 of 1. Full output: f]", () => "y".repeat(40000)).length === CLAUDE_BASH_MAX_CHARS, "the head stops at Claude's 30000-character bash cut");
 	check(displayOutput("a\n\n[Showing lines 2-3 of 3. Full output: f]\n\nCommand exited with code 1", () => "z\n").startsWith("z"), "a failed cut output reads the head too");
+	const home = (path: string) => path.replace("C:\\Temp", "~");
+	check(moreOutputNote(tail, () => 58_880, home) === "… more output (57.5KB in all) saved to ~\\pi-bash-x.log", "a cut output names its full size and file (Claude 2.1.332, m4d-bash-rows)");
+	check(moreOutputNote(tail, () => 20_000, home) === undefined && moreOutputNote(tail, () => undefined, home) === undefined && moreOutputNote("short", () => 58_880, home) === undefined, "no note when the head shows everything, the file is gone or nothing was cut");
 	const timedOut = timedOutError(new Error("Command timed out after 2 seconds")).message;
 	check(timedOut === "Exit code 143\nCommand timed out after 2s", "a killed timeout tells the model Claude's words (m6a-measure-timeout request dump: Exit code 143 / Command timed out after 2s)");
 	check(timedOutError(new Error("part\n\nCommand timed out after 5 seconds")).message === "Exit code 143\npart\nCommand timed out after 5s" && timedOutError(new Error("boom")).message === "boom", "output before the timeout stays; other errors pass through");

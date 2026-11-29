@@ -175,6 +175,13 @@ Investigate: `findings/claude-drift-310.md` (release notes 2.1.290-2.1.310 from 
 Work: port what changed, one case per ported item; move the README target line to 2.1.310.
 Exit: gate green on 2.1.310; every drift item has a verdict.
 
+## M14b — Target 2.1.332 (time box: 1 session)
+
+Investigate: `findings/claude-drift-332.md` (table A: every difference the first suite run on 2.1.332 showed, 17/84 clean; table B: changelog items 2.1.311-2.1.332 no case exercises; table C: not matched). Point `PARITY_CLAUDE` at `claude-2.1.332.exe`, keep suite output outside `%TEMP%` (`suite.py --out` defaults to `~/.pi/sandbox/out/suite`; Git Bash sees `%TEMP%` as `/tmp` and Claude then draws `Shell cwd was reset`), keep `@gotgenes/pi-permission-system` at 33.0.8 (46.x no longer reads `yoloMode`).
+Work: port every table A row (commit `25c372c`: mode-row hints, dialogs on the bottom rows, wording without `User`, no done line after a failed or refused turn, group sentences `did not run`/`no result recorded`/`· N failed`, plan file `<slug>-of-<session id>.md`, `N% context used`, panels, agent view and stopped agents, colours, resize anchor); add case `m14b-recap` and the extension `claude-recap` (`/recap`, automatic recaps, `/recap on|off`); record table C in the README ledger under Not matched; move the README target line to 2.1.332.
+Exit: two consecutive full runs clean on 2.1.332, and every table B row has a verdict (`port?` rows become a milestone or an exception).
+Done 2026-11-29: see the baseline row. Table B verdicts: `findings/b-triage-332.md` (12 already, 28 port, 13 n/a, 16 new features); the port rows are M19, the new features stay candidates there.
+
 ## M15 — Dialogs and keys left from M10 (time box: 2 sessions)
 
 Work: the ctrl+o transcript keys (↑↓ j k, ctrl+u/d, space/b, g/G, `/` search, the `?` card); a click on the sticky prompt row and the row/pill hover colour; the list dialog for several background shells and `x` in Shell details; a loose markdown list; paste numbering after a cleared paste; the compaction screen (`m5d-compact`: `❯ /compact` row, history kept, spinner, re-attached files). The MCP and Fetch permission dialogs in manual mode wait for Cuong's word (pi would ask more often than today).
@@ -191,6 +198,16 @@ Exit: each built with its case, or a README exception with its measurement; gate
 Work: Claude's light, light-daltonized and ANSI palettes from the bundle; `NO_COLOR`.
 Exit: the replay cases run once per theme and are clean; gate green.
 
+## M18 — A subagent's shells in the background (time box: 1 session)
+
+Why: `m6g-sendrun` is the suite's one known difference: Claude 2.1.332 moves a subagent's running Bash to the background when a message arrives, pi's subagent has no background shells.
+Exit: `m6g-sendrun` leaves `KNOWN` in `suite.py`; gate green.
+
+## M19 — 2.1.332 changelog items no case exercises (time box: 2 sessions)
+
+Work: the `port` rows of `findings/b-triage-332.md`; a row marked `(?)` is captured on Claude first, and dropped with its measurement when the screen does not show it. Also measure the `/tasks` headings (`Local agents` is not in the 2.1.332 bundle) and the `/plan` wording.
+Exit: each row ported with a case or a self-check, or an exception; gate green.
+
 ## Cuong's decisions for Round 3
 
 - pi 1.4.0: every anchored core edit (94) and the package patches would need porting; its own round, not started without a go.
@@ -203,3 +220,4 @@ Exit: the replay cases run once per theme and are clean; gate green.
 | --- | --- | --- | --- |
 | M13 | 2026-10-27 | 83/83, 83/83 | runs 2 and 3 on the 2.1.289 pin (`--jobs 2`, `--port 27900`, `28200`, 83 cases with `m13-bang`); run 1 81/83: `web` (a `859ms` search timer, diff.py now folds `ms` timers) and `modes-default` (Claude's 10 s `● high · /effort` notice still up while pi's had expired, clean 3 of 3 alone). Landed: bash mode `!cmd`, the pi-web-access rows in place of pi-deepseek-search, the stopped-agent done line, main's `intent-tools` status reset. Measured, port in M15: the newest `!` output folds only when the next `!` command is submitted. Every m6g `reqdiff` clean, no classic-fallback line, self-checks green, `apply.mjs --check` complete |
 | M14 | 2026-10-28 | 83/83, 83/83 | runs g2 and g3 on the 2.1.310 pin (`--jobs 2`, `--port 31000`, `31300`); the first run was 8/83 (Haiku alias now Haiku 5.5, tool search deferring 24 tools, the sandbox trust prompt for the new work folder, the `❯ ` slash gutter), g1 82/83 (`m13-bang`, a failed command's trailing blank row, ported). Ported: slash pointer, fork directive, Agent `effort`, SendMessage and TaskStop texts, `/usage` duration, the bang blank row. Harness: pinned `claude-haiku-4-5-20251001`, `ENABLE_TOOL_SEARCH=false` (README exception), trust entry for `pp`, diff.py gutter. Every drift row has a verdict (`claude-drift-310.md`). Classic-fallback line once (g2 `m5b-context-low-replay`, repeated clean), every m6g `reqdiff` clean, self-checks green, `apply.mjs --check` complete |
+| M14b | 2026-11-29 | 85/85, 85/85 | runs r4 and r5 on the 2.1.332 pin (`--jobs 3`, `--port 35600`, `36000`, 85 cases with `m14b-recap`); `m6g-sendrun` is the declared known difference (M18). r5's `plan` differed once, in how Claude wraps its random plan path, and is clean from the same capture after `diff.py` joins that wrap. First run 17/84. r1-r3 found: the transcript drawn one frame with the old pane height when a dialog opens or closes (core edit 105: the fill follows the height being laid out), `cd` and `2>/dev/null` refused in plan mode, `m15-paste` snapping before Claude's `ctx N%`, `m6g-nofork` 1.2 s under load (clean 3 of 3 alone). Every m6g `reqdiff` but the known one clean; self-checks green; `--check` 105/105 |

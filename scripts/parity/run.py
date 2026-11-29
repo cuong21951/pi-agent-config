@@ -66,7 +66,7 @@ def fresh_workdir():
     if count:
         os.makedirs(os.path.join(WORKDIR, "data"))
     for i in range(count):
-        needle = "line three needle-token here" if i % 401 == 0 else "line three"
+        needle = "line three needle-token here" if i % 2003 == 0 else "line three"
         with open(os.path.join(WORKDIR, "data", f"f{i}.txt"), "w", encoding="utf-8", newline="\r\n") as f:
             f.write(f"line one\nline two\n{needle}\n")
 

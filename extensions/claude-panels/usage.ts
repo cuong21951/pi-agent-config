@@ -3,10 +3,11 @@ import { generateDiffString } from "@earendil-works/pi-coding-agent";
 import type { Component, KeybindingsManager, TUI, Theme } from "@earendil-works/pi-tui";
 import { matchesKey } from "@earendil-works/pi-tui";
 import { hex } from "./colors.ts";
-import { TAB_BAR_TABS, openPanel, paneRows, tabBarRow } from "./tabs.ts";
+import { labelRow } from "./status.ts";
+import { PANEL_INDENT, TAB_BAR_TABS, openPanel, paneRows, panelHintRow, tabBarRow } from "./tabs.ts";
 
-const SESSION_LABEL_WIDTH = 23;
-const INDENT = "   ";
+const SESSION_LABEL_WIDTH = 24;
+const INDENT = PANEL_INDENT;
 
 export interface UsageLike {
 	input: number;
@@ -40,8 +41,15 @@ export function addUsage(totals: UsageTotals, usage: UsageLike): UsageTotals {
 
 export interface ModelBreakdownEntry {
 	key: string;
-	tokens: number;
+	input: number;
+	output: number;
+	cacheRead: number;
+	cacheWrite: number;
 	cost: number;
+}
+
+export function canonicalModel(model: string): string {
+	return model.replace(/-\d{8}$/, "");
 }
 
 export interface UsageEntryLike {
@@ -51,17 +59,20 @@ export interface UsageEntryLike {
 }
 
 export function usageCostBreakdown(entries: UsageEntryLike[]): ModelBreakdownEntry[] {
-	const totals = new Map<string, { tokens: number; cost: number }>();
+	const totals = new Map<string, Omit<ModelBreakdownEntry, "key">>();
 	const record = (key: string | undefined, usage: UsageLike | undefined) => {
 		if (!key || !usage) return;
-		const current = totals.get(key) ?? { tokens: 0, cost: 0 };
-		current.tokens += usage.input + usage.output + usage.cacheRead + usage.cacheWrite;
+		const current = totals.get(key) ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 };
+		current.input += usage.input;
+		current.output += usage.output;
+		current.cacheRead += usage.cacheRead;
+		current.cacheWrite += usage.cacheWrite;
 		current.cost += usage.cost.total;
 		totals.set(key, current);
 	};
 	for (const entry of entries) {
 		if (entry.type === "message" && entry.message?.role === "assistant") {
-			record(`${entry.message.provider}/${entry.message.responseModel ?? entry.message.model}`, entry.message.usage);
+			record(canonicalModel(entry.message.responseModel ?? entry.message.model ?? ""), entry.message.usage);
 		} else if (entry.type === "message" && entry.message?.role === "toolResult" && entry.message.usage) {
 			record("Tools/summaries", entry.message.usage);
 		} else if ((entry.type === "branch_summary" || entry.type === "compaction") && entry.usage) {
@@ -70,7 +81,7 @@ export function usageCostBreakdown(entries: UsageEntryLike[]): ModelBreakdownEnt
 	}
 	return [...totals.entries()]
 		.map(([key, totalsForKey]) => ({ key, ...totalsForKey }))
-		.filter((row) => row.cost > 0 || row.tokens > 0)
+		.filter((row) => row.cost > 0 || row.input + row.output + row.cacheRead + row.cacheWrite > 0)
 		.sort((a, b) => b.cost - a.cost);
 }
 
@@ -134,23 +145,33 @@ export function fmtDuration(ms: number): string {
 }
 
 export function fmtCost(usd: number): string {
-	return `$${usd.toFixed(4)}`;
+	return `$${usd > 0.5 ? (Math.round(usd * 100) / 100).toFixed(2) : usd.toFixed(4)}`;
+}
+
+export function fmtTokens(tokens: number): string {
+	return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1, minimumFractionDigits: tokens >= 1000 ? 1 : 0 }).format(tokens).toLowerCase();
+}
+
+export function usageText(usage: { input: number; output: number; cacheRead: number; cacheWrite: number }): string {
+	return `${fmtTokens(usage.input)} input, ${fmtTokens(usage.output)} output, ${fmtTokens(usage.cacheRead)} cache read, ${fmtTokens(usage.cacheWrite)} cache write`;
 }
 
 export function sessionBlockRows(
 	data: { costUsd: number; apiMs: number; wallMs: number; linesAdded: number; linesRemoved: number; totals: UsageTotals },
-	paint: (color: string, text: string) => string,
+	breakdown: ModelBreakdownEntry[],
 	bold: (text: string) => string,
 ): string[] {
-	const field = (label: string, value: string) => paint("999999", `${`${label}:`.padEnd(SESSION_LABEL_WIDTH)}${value}`);
+	const labelWidth = Math.max(SESSION_LABEL_WIDTH, ...breakdown.map((entry) => entry.key.length + 3));
+	const field = (label: string, value: string) => labelRow(label, value, labelWidth, bold);
 	return [
 		bold("Session"),
-		"",
-		field("Total cost", fmtCost(data.costUsd)),
+		field("Estimated cost", fmtCost(data.costUsd)),
 		field("Total duration (API)", fmtDuration(data.apiMs)),
 		field("Total duration (wall)", fmtDuration(data.wallMs)),
 		field("Total code changes", `${data.linesAdded} lines added, ${data.linesRemoved} lines removed`),
-		field("Usage", `${data.totals.inputTokens} input, ${data.totals.outputTokens} output, ${data.totals.cacheReadTokens} cache read, ${data.totals.cacheWriteTokens} cache write`),
+		...(breakdown.length === 0
+			? [field("Usage", usageText({ input: data.totals.inputTokens, output: data.totals.outputTokens, cacheRead: data.totals.cacheReadTokens, cacheWrite: data.totals.cacheWriteTokens }))]
+			: [bold("Usage by model:"), ...breakdown.map((entry) => field(entry.key, `${usageText(entry)} (${fmtCost(entry.cost)})`))]),
 	];
 }
 
@@ -164,11 +185,6 @@ export function balanceRows(balances: ProviderBalance[], paint: (color: string, 
 	return [bold("Provider balances"), "", ...balances.map((balance) => paint("999999", balance.text))];
 }
 
-export function modelBreakdownRows(entries: ModelBreakdownEntry[], bold: (text: string) => string, paint: (color: string, text: string) => string): string[] {
-	if (entries.length === 0) return [];
-	return ["", bold("Per-model tokens"), "", ...entries.map((entry) => paint("999999", `${entry.key}: ${entry.tokens} tokens (${fmtCost(entry.cost)})`))];
-}
-
 export interface UsagePanelData {
 	session: { costUsd: number; apiMs: number; wallMs: number; linesAdded: number; linesRemoved: number; totals: UsageTotals };
 	balances: ProviderBalance[];
@@ -180,12 +196,11 @@ export function usagePanelRows(data: UsagePanelData, width: number, paint: (colo
 		paint("99ccff", "▔".repeat(width)),
 		`${INDENT}${tabBarRow(TAB_BAR_TABS, "Usage", paint, bold)}`,
 		"",
-		...sessionBlockRows(data.session, paint, bold).map((row) => `${INDENT}${row}`),
+		...sessionBlockRows(data.session, data.modelBreakdown, bold).map((row) => `${INDENT}${row}`),
 		"",
 		...balanceRows(data.balances, paint, bold).map((row) => `${INDENT}${row}`),
-		...modelBreakdownRows(data.modelBreakdown, bold, paint).map((row) => (row === "" ? "" : `${INDENT}${row}`)),
 		"",
-		`${INDENT}${paint("999999", "Esc to cancel")}`,
+		panelHintRow(),
 	];
 }
 
@@ -267,15 +282,15 @@ if (process.env.CLAUDE_PANELS_USAGE_SELFTEST) {
 	check(totals.inputTokens === 13 && totals.outputTokens === 41_005 && totals.cacheReadTokens === 100 && totals.costUsd.toFixed(4) === "0.0128", "usage accumulates across every assistant reply, tokens and cost together");
 
 	const breakdown = usageCostBreakdown([
-		{ type: "message", message: { role: "assistant", provider: "github-copilot", model: "claude-haiku-4.5", usage: usage(3, 41_000, 0, 0, 0.01) } },
-		{ type: "message", message: { role: "assistant", provider: "github-copilot", model: "claude-haiku-4.5", usage: usage(2, 100, 0, 0, 0.001) } },
+		{ type: "message", message: { role: "assistant", provider: "github-copilot", responseModel: "claude-haiku-4-5-20251001", model: "claude-haiku-4.5", usage: usage(3, 41_000, 5, 7, 0.01) } },
+		{ type: "message", message: { role: "assistant", provider: "github-copilot", responseModel: "claude-haiku-4-5-20251001", model: "claude-haiku-4.5", usage: usage(2, 100, 0, 0, 0.001) } },
 		{ type: "message", message: { role: "assistant", provider: "deepseek", responseModel: "deepseek-v4", model: "deepseek-v4", usage: usage(1, 50, 0, 0, 0.02) } },
 		{ type: "message", message: { role: "user" } },
 		{ type: "message", message: { role: "assistant", provider: "x", model: "y", usage: usage(0, 0, 0, 0, 0) } },
 	]);
 	check(breakdown.length === 2, "user turns and zero-usage replies drop out of the per-model breakdown, like pi's own getUsageCostBreakdown");
-	check(breakdown[0]!.key === "deepseek/deepseek-v4" && breakdown[0]!.cost === 0.02, "sorted by cost descending, most expensive model first");
-	check(breakdown[1]!.key === "github-copilot/claude-haiku-4.5" && breakdown[1]!.tokens === 3 + 41_000 + 2 + 100, "same provider/model pair across two replies merges into one row");
+	check(breakdown[0]!.key === "deepseek-v4" && breakdown[0]!.cost === 0.02, "sorted by cost descending, most expensive model first");
+	check(breakdown[1]!.key === "claude-haiku-4-5" && breakdown[1]!.input === 5 && breakdown[1]!.output === 41_100 && breakdown[1]!.cacheRead === 5 && breakdown[1]!.cacheWrite === 7, "the model is named without its provider and date suffix (2.1.332 `claude-haiku-4-5`), and replies of one model merge into one row with every token kind kept");
 
 	check(diffLineCounts("--- a/f\n+++ b/f\n@@ -1,2 +1,3 @@\n line\n-old\n+new\n+added").added === 2 && diffLineCounts("--- a/f\n+++ b/f\n@@ -1,2 +1,3 @@\n line\n-old\n+new\n+added").removed === 1, "unified diff +/- lines count as added/removed, the --- and +++ file headers excluded");
 	check(writeLineCounts("a\nb\nc").added === 3 && writeLineCounts("").added === 0, "a fresh Write counts every line as added, an empty file adds nothing");
@@ -294,19 +309,19 @@ if (process.env.CLAUDE_PANELS_USAGE_SELFTEST) {
 
 	check(fmtDuration(0) === "0s" && fmtDuration(14_000) === "14s", "Claude's exact captured readings for a near-empty session");
 	check(fmtDuration(63_000) === "1m 3s", "matches Claude 2.1.310's captured wall row past a minute");
-	check(fmtCost(0) === "$0.0000" && fmtCost(0.012345) === "$0.0123", "four decimal places, matching Claude's $0.0000 reading on an empty session");
+	check(fmtCost(0) === "$0.0000" && fmtCost(0.012345) === "$0.0123" && fmtCost(0.5) === "$0.5000" && fmtCost(1.234) === "$1.23", "four decimal places up to 50 cents, two above, matching Claude's $0.0000 reading on an empty session and its BWo rule");
+	check(fmtTokens(20) === "20" && fmtTokens(21_166) === "21.2k" && fmtTokens(19_595) === "19.6k" && fmtTokens(1000) === "1.0k", "token counts use Claude's compact form: raw below a thousand, one decimal above (2.1.332 m6d-panels `21.2k cache read`)");
 
-	const sessionRows = sessionBlockRows({ costUsd: 0, apiMs: 0, wallMs: 14_000, linesAdded: 0, linesRemoved: 0, totals: emptyUsageTotals() }, plain, bold);
-	check(sessionRows.includes(`${"Total cost:".padEnd(23)}$0.0000`), "matches Claude's captured Total cost row exactly, including the 23-column field width");
-	check(sessionBlockRows({ costUsd: 0, apiMs: 0, wallMs: 14_000, linesAdded: 0, linesRemoved: 0, totals: emptyUsageTotals() }, (color, text) => `<${color}>${text}`, bold)[2] === `<999999>${"Total cost:".padEnd(23)}$0.0000`, "the whole row, value included, is one grey run (999999) on Claude 2.1.289 m6d-panels rows 7-11; 2.1.283 greyed only the label");
-	check(sessionRows.includes(`${"Total duration (wall):".padEnd(23)}14s`), "matches Claude's captured wall-duration row exactly");
-	check(sessionRows.includes(`${"Usage:".padEnd(23)}0 input, 0 output, 0 cache read, 0 cache write`), "matches Claude's captured Usage row exactly");
+	const sessionRows = sessionBlockRows({ costUsd: 0, apiMs: 0, wallMs: 14_000, linesAdded: 0, linesRemoved: 0, totals: emptyUsageTotals() }, [], (text) => `[${text}]`);
+	check(sessionRows[0] === "[Session]" && sessionRows[1] === `[Estimated cost:]${" ".repeat(9)}$0.0000`, "the Session heading is followed directly by `Estimated cost:` with no blank row, label bold, value in the default colour, value column 24 wide (2.1.332 m6d-panels rows 5-6)");
+	check(sessionRows.includes(`[Total duration (wall):]  14s`), "the longest label keeps two spaces before its value, like Claude's captured wall-duration row");
+	check(sessionRows.includes(`[Usage:]${" ".repeat(18)}0 input, 0 output, 0 cache read, 0 cache write`), "matches Claude's captured Usage row exactly");
 
 	check(balanceRows([], plain, bold).some((row) => row.includes("no provider balance")), "no configured provider keys shows an honest empty state instead of a blank section");
 	check(balanceRows([{ provider: "deepseek", text: "deepseek $11.61" }], plain, bold).includes("deepseek $11.61"), "Claude's plan-limit-bar slot shows pi's own provider balances instead, per Cuong's footer choice");
 
-	check(modelBreakdownRows([], bold, plain).length === 0, "an empty breakdown (single-model session) adds no extra section");
-	check(modelBreakdownRows([{ key: "a/b", tokens: 10, cost: 0.01 }], bold, plain).some((row) => row.includes("a/b: 10 tokens ($0.0100)")), "a real breakdown lists each provider/model pair with its own token and cost total");
+	const modelRows = sessionBlockRows({ costUsd: 0.0269, apiMs: 2000, wallMs: 68_000, linesAdded: 0, linesRemoved: 0, totals: emptyUsageTotals() }, [{ key: "claude-haiku-4-5", input: 20, output: 48, cacheRead: 21_166, cacheWrite: 19_595, cost: 0.0269 }], (text) => `[${text}]`);
+	check(modelRows.slice(-2).join("|") === `[Usage by model:]|[claude-haiku-4-5:]${" ".repeat(7)}20 input, 48 output, 21.2k cache read, 19.6k cache write ($0.0269)`, "once a model has been used the Usage row becomes `Usage by model:` with one row per model, label bold, value column 24 wide (2.1.332 m6d-panels usage rows 10-11)");
 
 	const panel: UsagePanelData = {
 		session: { costUsd: 0, apiMs: 0, wallMs: 14_000, linesAdded: 0, linesRemoved: 0, totals: emptyUsageTotals() },
@@ -315,8 +330,8 @@ if (process.env.CLAUDE_PANELS_USAGE_SELFTEST) {
 	};
 	const rows = usagePanelRows(panel, 80, plain, bold);
 	check(rows[0]!.length === 80, "the top rule spans the full panel width");
-	check(rows[1]!.startsWith("   ") && rows[1]!.replace(/\x1b\[[0-9;]*m/g, "").trim() === "Settings  Status   Config   Usage   Stats" && rows[2] === "" && rows[3] === "   Session", "the tab row sits directly under the rule, then one blank row, and every row is three columns in (Claude 2.1.289 m6d-panels rows 2-5)");
-	check(rows[rows.length - 1]!.trim() === "Esc to cancel", "the panel ends with Claude's dismissal hint");
+	check(rows[1]!.startsWith("  ") && rows[1]!.replace(/\x1b\[[0-9;]*m/g, "").trim() === "Settings  Status   Config   Usage   Stats" && rows[2] === "" && rows[3] === "  Session", "the tab row sits directly under the rule, then one blank row, and every row is two columns in (Claude 2.1.332 m6d-panels rows 2-5)");
+	check(rows[rows.length - 1] === panelHintRow(), "the panel ends with Claude's hint row");
 	check(rows.some((row) => row.trim() === "Session"), "the Session heading is present");
 
 	console.log("\nAll claude-panels usage checks passed.");

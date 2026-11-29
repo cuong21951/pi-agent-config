@@ -293,7 +293,7 @@ type PlanOutcome = { outcome: "approved" | "rejected" | "exited"; plan: string; 
 
 function planResultRows(details: PlanOutcome | undefined, theme: Theme): Component {
 	const paint = paintOf(theme);
-	if (details?.outcome === "approved") return view((width) => approvedRows(markdownRows(details.plan, width - 5), displayPath(details.path), paint));
+	if (details?.outcome === "approved") return view((width) => approvedRows(markdownRows(details.plan, width - 5), displayPath(details.path), paint, width));
 	if (details?.outcome === "rejected") return view((width) => rejectedRows(markdownRows(details.plan, width - 9), visibleWidth, paint));
 	if (details?.outcome === "exited") return view(() => exitedRows());
 	return EMPTY;
@@ -319,6 +319,7 @@ function planCommandRows(data: PlanCommand, width: number, theme: Theme): string
 export default function (pi: ExtensionAPI) {
 	let mode: Mode = "manual";
 	let planFile: string | undefined;
+	let sessionId = "";
 	let lastPrompt = "";
 
 	// ponytail: the permission extension re-reads its config at every turn start, so writing the
@@ -342,8 +343,8 @@ export default function (pi: ExtensionAPI) {
 	function ensurePlanFile(): string {
 		if (planFile === undefined) {
 			mkdirSync(PLANS_DIR, { recursive: true });
-			const slug = freshPlanSlug(lastPrompt, (count) => Math.floor(Math.random() * count), (taken) => existsSync(join(PLANS_DIR, `${taken}.md`)));
-			planFile = join(PLANS_DIR, `${slug}.md`);
+			const fileOf = (slug: string) => join(PLANS_DIR, `${slug}-of-${sessionId}.md`);
+			planFile = fileOf(freshPlanSlug(lastPrompt, (count) => Math.floor(Math.random() * count), (taken) => existsSync(fileOf(taken))));
 		}
 		return planFile;
 	}
@@ -394,6 +395,7 @@ export default function (pi: ExtensionAPI) {
 	pi.on("session_start", async (_event, ctx) => {
 		mode = readYolo() ? "bypass" : "manual";
 		planFile = undefined;
+		sessionId = ctx.sessionManager.getSessionId();
 		syncPlanTools();
 		if (ctx.hasUI) ctx.ui.setStatus("modes", modeRow(mode, ctx));
 	});

@@ -1,11 +1,12 @@
 import { createBashTool, createLocalBashOperations, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { matchesKey, truncateToWidth } from "@earendil-works/pi-tui";
+import { matchesKey, truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { randomUUID } from "node:crypto";
-import { closeSync, fstatSync, openSync, readSync } from "node:fs";
+import { closeSync, fstatSync, openSync, readSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { Type } from "typebox";
 import { describeTool, dynamic, failed, finished, groupRow, joinOnExecute, watch } from "../claude-tools/rows.ts";
 import { detailRows, OUTPUT_READ_BYTES, type Paint, pill, type ShellView } from "./details.ts";
-import { backgroundLines, CLAUDE_BASH_MAX_CHARS, DEFAULT_TIMEOUT_SECONDS, describeBash, displayOutput, exitCodeOf, rejectedLines, resultLines, stopCallLine, stopResultLine, timedOutError, verboseCallLine, withDefaultTimeout } from "./render.ts";
+import { backgroundLines, CLAUDE_BASH_MAX_CHARS, DEFAULT_TIMEOUT_SECONDS, describeBash, displayOutput, exitCodeOf, moreOutputNote, rejectedLines, resultLines, stopCallLine, stopResultLine, timedOutError, verboseCallLine, withDefaultTimeout } from "./render.ts";
 import {
 	adopt,
 	autoBackgrounds,
@@ -29,6 +30,14 @@ import {
 } from "./shells.ts";
 
 const heads = new Map<string, string | undefined>();
+
+function sizeOf(path: string): number | undefined {
+	return statSync(path, { throwIfNoEntry: false })?.size;
+}
+
+function homePath(path: string): string {
+	return path.startsWith(homedir()) ? `~${path.slice(homedir().length)}` : path;
+}
 
 function readHead(path: string): string | undefined {
 	if (!heads.has(path)) heads.set(path, readFileHead(path));
@@ -66,7 +75,7 @@ function readTail(path: string): { output: string; bytesTotal: number } {
 }
 
 function viewOf(shell: Shell): ShellView {
-	return { status: shell.status, exitCode: shell.exitCode, command: shell.command, startedAt: shell.startedAt, endedAt: shell.endedAt, ...readTail(shell.path) };
+	return { status: shell.status, exitCode: shell.exitCode, command: shell.command, description: shell.description, startedAt: shell.startedAt, endedAt: shell.endedAt, ...readTail(shell.path) };
 }
 
 function backgroundAgents(): number {
@@ -341,7 +350,9 @@ export default function (pi: ExtensionAPI) {
 			const exitCode = exitCodeOf(output) ?? (failed.has(id) ? 1 : null);
 			const lines = resultLines(displayOutput(output, readHead), exitCode, expanded, theme);
 			const failedCall = exitCode !== 0 && exitCode !== null;
-			return dynamic((width) => [verboseCallLine(command, failedCall, theme), ...(lines ?? [])].map((line) => truncateToWidth(line, width)));
+			const note = moreOutputNote(output, sizeOf, homePath);
+			const noteRows = (width: number) => (note === undefined ? [] : wrapTextWithAnsi(note, width - 5).map((row, i) => theme.fg("muted", `${i === 0 ? "  ⎿ \u00a0" : "     "}${row}`)));
+			return dynamic((width) => [...[verboseCallLine(command, failedCall, theme), ...(lines ?? [])].map((line) => truncateToWidth(line, width)), ...noteRows(width)]);
 		},
 	});
 
