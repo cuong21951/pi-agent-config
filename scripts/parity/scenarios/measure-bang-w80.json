@@ -1,0 +1,69 @@
+{
+ "prompt": "M15 bang fold run.",
+ "fixture": "findings/m6g/fixture",
+ "pi_mock": true,
+ "pi_mock_model": "claude-haiku-4-5-20251001",
+ "session": "findings/m15d/bangfold.jsonl",
+ "cols": 80,
+ "rows": 40,
+ "end": "seen-fz1[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+ "steps": [
+  {
+   "until": "ready[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 90
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "/clear"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "sleep": 2.5
+  },
+  {
+   "keys": "!python -c \"print('fw4 ' + 'w'*200); print('v'*200)\""
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-fw4[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "fw4"
+  },
+  {
+   "keys": "!echo fz1"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-fz1[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "fz1"
+  }
+ ]
+}

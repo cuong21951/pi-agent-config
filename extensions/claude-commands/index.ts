@@ -9,6 +9,7 @@ const BUILTIN_COMMAND_NAMES = [
 	"resume", "reload", "quit", "context", "usage", "cost", "stats", "status",
 ];
 
+const COMPACT_COMMAND = /^\/compact(?: |$)/;
 const MAX_SUGGEST_DISTANCE = 2;
 const UNKNOWN_COMMAND_ENTRY = "claude-commands-unknown";
 const HELP_ENTRY = "claude-commands-help";
@@ -109,6 +110,7 @@ export default function (pi: ExtensionAPI) {
 			if (!ctx.isIdle()) return undefined;
 			const text = ctx.ui.getEditorText();
 			if (!text.startsWith("/")) return undefined;
+			if (COMPACT_COMMAND.test(text)) prompted.submitted = true;
 			if (menuSelection()) return undefined;
 			const known = [...BUILTIN_COMMAND_NAMES, ...invocableNames(pi.getCommands())];
 			const outcome = resolveSlashSubmit(text, known);
@@ -154,6 +156,8 @@ if (process.env.CLAUDE_COMMANDS_SELFTEST) {
 	const alone = resolveSlashSubmit("/totallynotacommand123", BUILTIN_COMMAND_NAMES);
 	check(withArgs.kind === "unknown" && withArgs.args === "draw the request path" && alone.kind === "unknown" && !("args" in alone), "the words after an unknown command are kept as its args, none when it was typed alone");
 	check(unknownCommandRows({ command: "show-me", args: "draw the request path" }).join("|") === "Unknown command: /show-me|Args from unknown skill: draw the request path" && unknownCommandRows({ command: "show-me" }).length === 1, "Claude 2.1.332 adds a second warning row, Args from unknown skill: <args>, when the unknown command had arguments (slash-skill args-result)");
+
+	check(COMPACT_COMMAND.test("/compact") && COMPACT_COMMAND.test("/compact keep the file names") && !COMPACT_COMMAND.test("/compacts"), "/compact, with or without instructions, counts as the first submitted prompt so the Try \"...\" example goes (m15-compact-none)");
 
 	console.log("\nAll claude-commands checks passed.");
 }

@@ -1,0 +1,187 @@
+{
+ "prompt": "Transcript run one.",
+ "rows": 30,
+ "cols": 69,
+ "steps": [
+  {
+   "until": "closing one",
+   "timeout": 60
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "Second prompt here."
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "closing two",
+   "timeout": 30
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "Third prompt here."
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "closing three",
+   "timeout": 30
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "Fourth prompt here."
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "closing four",
+   "timeout": 30
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\u000f"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "open"
+  },
+  {
+   "keys": "/"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "bar"
+  },
+  {
+   "keys": "n"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "e"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "e"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "typ"
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "kept"
+  },
+  {
+   "keys": "/"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "slash"
+  },
+  {
+   "keys": "\u001b"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "esc"
+  },
+  {
+   "keys": "?"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "help"
+  },
+  {
+   "keys": "?"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "helpc"
+  },
+  {
+   "keys": "q"
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "exited"
+  }
+ ],
+ "end": ".",
+ "fixture": "findings/m6g/fixture",
+ "pi_mock": true,
+ "pi_mock_model": "claude-haiku-4-5-20251001",
+ "session": "findings/m15a/transcript.jsonl"
+}

@@ -1,0 +1,21 @@
+{
+ "bypass": false,
+ "prompt": "First write the numbers 1 to 20 as plain text, one number per line, with no other text. Then run exactly one shell command, with the description \"Write a marker file\": echo parity > marker.txt. Then reply with exactly: written. No other text.",
+ "rows": 16,
+ "steps": [
+  {"until": "(?m)^(?!❯ ).*(proceed|Allow|allow|Yes)", "timeout": 90},
+  {"sleep": 4},
+  {"snap": "asking"},
+  {"keys": "\u001b[5~"},
+  {"sleep": 1},
+  {"snap": "away"},
+  {"keys": "\u001b[<35;60;13M"},
+  {"sleep": 1},
+  {"snap": "hover"},
+  {"keys": "\u001b[1;5F"},
+  {"sleep": 1},
+  {"keys": "\r"},
+  {"until": "✻ \\S+ for [^\\n]*· done", "timeout": 60},
+  {"sleep": 1}
+ ]
+}

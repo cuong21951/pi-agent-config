@@ -54,6 +54,7 @@ const STALL_RED: Rgb = { r: 255, g: 102, b: 102 };
 const GREY: Rgb = { r: 153, g: 153, b: 153 };
 const GREY_BRIGHT: Rgb = { r: 185, g: 185, b: 185 };
 const STATUS_GREY: Rgb = { r: 153, g: 153, b: 153 };
+const COMPACT_BLUE: Rgb = { r: 153, g: 204, b: 255 };
 
 export type Mode = "requesting" | "thinking" | "text" | "tool-use";
 
@@ -249,6 +250,12 @@ export function retryLine(retry: Retry, now: number, width: number): string {
 	return `${fg(STALL_RED)}✻ ${label}${RESET_FG}${fg(STATUS_GREY)}${tail}${RESET_FG}`;
 }
 
+export const INTERRUPT_STATUS = "\x1b[38;2;153;153;153mesc to interrupt\x1b[0m";
+
+export function compactLine(elapsedMs: number): string {
+	return `${fg(COMPACT_BLUE)}${FRAMES[frameIndex(elapsedMs)]} Compacting conversation… ${RESET_FG}${fg(STATUS_GREY)}(${elapsed(elapsedMs)})${RESET_FG}`;
+}
+
 export function bottomRows(top: string | null, notice: string | null, dialogOpen: boolean): string[] {
 	if (dialogOpen) return [];
 	return [...(top === null ? [] : [top]), ...(notice !== null ? [notice] : top !== null ? [""] : [])];
@@ -358,6 +365,26 @@ export default function claudeWorking(pi: ExtensionAPI) {
 		},
 		end: stopRetry,
 	};
+	let compactStarted: number | null = null;
+	let compactTimer: ReturnType<typeof setInterval> | undefined;
+	let compactUi: { setStatus(key: string, text: string | undefined): void } | undefined;
+	(globalThis as any).__claudeCompact = {
+		start() {
+			compactStarted = Date.now();
+			compactUi?.setStatus("tasks-hint", INTERRUPT_STATUS);
+			clearInterval(compactTimer);
+			compactTimer = setInterval(() => requestRender(), TICK_MS);
+			requestRender();
+			return true;
+		},
+		end() {
+			clearInterval(compactTimer);
+			compactTimer = undefined;
+			compactStarted = null;
+			compactUi?.setStatus("tasks-hint", undefined);
+			requestRender();
+		},
+	};
 	let dialogOpen = false;
 	let effortShown: string | null = null;
 	let effortUntil = 0;
@@ -384,6 +411,7 @@ export default function claudeWorking(pi: ExtensionAPI) {
 		effortUntil = event.reason === "startup" && effortShown !== null ? Date.now() + EFFORT_NOTICE_MS : 0;
 		setTimeout(() => requestRender(), EFFORT_NOTICE_MS).unref?.();
 		if (!ctx.hasUI) return;
+		compactUi = ctx.ui;
 		ctx.ui.setWorkingIndicator({ frames: [""], intervalMs: TICK_MS });
 		ctx.ui.setWorkingMessage("");
 		ctx.ui.setWorkingVisible(false);
@@ -402,7 +430,7 @@ export default function claudeWorking(pi: ExtensionAPI) {
 						if (!viewVerbs.has(view.id)) viewVerbs.set(view.id, pickVerb(""));
 						return bottomRows(view.running ? line(viewVerbs.get(view.id) ?? "", agentViewState(view, Date.now())) : null, null, dialogOpen);
 					}
-					const top = retry ? retryLine(retry, Date.now(), width) : current === "" ? null : current;
+					const top = compactStarted !== null ? compactLine(Date.now() - compactStarted) : retry ? retryLine(retry, Date.now(), width) : current === "" ? null : current;
 					const effort = Date.now() < effortUntil ? effortLine(ctx.thinkingLevel ?? "off", width, (role, text) => theme.fg(role as never, text), ctx.model?.id) : null;
 					return bottomRows(top, effort, dialogOpen);
 				},
@@ -582,6 +610,7 @@ if (process.env.CLAUDE_WORKING_SELFTEST) {
 	check(stopped([{ role: "assistant", stopReason: "error", errorMessage: "400 boom" }]) && stopped([declinedReply]) && !stopped([declinedReply, { role: "assistant", stopReason: "stop" }]) && !stopped([{ role: "toolResult", content: [{ type: "text", text: "The user doesn't want to proceed with this tool use. To tell you how to proceed, the user said: no" }] }]) && !stopped(), "no done line after a failed reply or a refused call that stops the turn (error-replay, m2-permission-decline); a refusal with a reason lets the turn go on");
 	check([...silentDoneIds([{ id: "u1", message: { role: "user" } }, { id: "a1", message: { role: "assistant", stopReason: "error" } }, { id: "d1", customType: "claude-working-done" }, { id: "u2", message: { role: "user" } }, { id: "a2", message: { role: "assistant", stopReason: "stop" } }, { id: "d2", customType: "claude-working-done" }])].join() === "d1", "a replayed session hides the done line of a turn that stopped (error-replay)");
 	check(pickVerb("Swirling") !== "Swirling", "verb changes between turns");
+	check(visible(compactLine(0)) === "\u00b7 Compacting conversation\u2026 (0s)" && visible(compactLine(3200)) === `${FRAMES[frameIndex(3200)]} Compacting conversation\u2026 (3s)` && compactLine(0).includes("38;2;153;204;255"), "the compaction row is Claude 2.1.332's: 99ccff glyph and words, grey seconds, no tokens");
 	const handlers: Record<string, (event: unknown, ctx: unknown) => void> = {};
 	const done: unknown[] = [];
 	const waits: unknown[] = [];

@@ -1,6 +1,7 @@
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, fstatSync, mkdirSync, openSync, readSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { OUTPUT_READ_BYTES, type ShellView } from "./details.ts";
 
 export type Reason = "run" | "user" | "message" | "timeout";
 export type Status = "running" | "completed" | "failed" | "killed";
@@ -16,7 +17,8 @@ export type Shell = {
 	status: Status;
 	exitCode?: number | null;
 	endedAt?: number;
-	stoppedByModel?: boolean;
+	stoppedQuietly?: boolean;
+	stoppedByUser?: boolean;
 	stop: () => void;
 };
 
@@ -82,13 +84,17 @@ export function completionSummary(description: string, status: Status, exitCode?
 	return `${name} completed${code !== undefined ? ` (exit code ${code})` : ""}`;
 }
 
-export function taskNotification(shell: Pick<Shell, "id" | "toolCallId" | "path" | "status" | "description" | "exitCode">): string {
+export function stopSummary(shell: Pick<Shell, "status" | "description" | "exitCode" | "stoppedByUser">): string {
+	return shell.stoppedByUser ? `Task "${shell.description}" was stopped by the user` : completionSummary(shell.description, shell.status, shell.exitCode);
+}
+
+export function taskNotification(shell: Pick<Shell, "id" | "toolCallId" | "path" | "status" | "description" | "exitCode" | "stoppedByUser">): string {
 	const fields: Array<[string, string]> = [
 		["task-id", shell.id],
 		["tool-use-id", shell.toolCallId],
 		["output-file", shell.path],
 		["status", shell.status],
-		["summary", completionSummary(shell.description, shell.status, shell.exitCode)],
+		["summary", stopSummary(shell)],
 	];
 	const body = fields.map(([tag, value]) => `<${tag}>${value}</${tag}>`).join("\n");
 	return `<system-reminder>\n${NOTIFICATION_PREAMBLE}\n\n<task-notification>\n${body}\n</task-notification>\n</system-reminder>`;
@@ -100,6 +106,26 @@ export function stopResult(shell: Pick<Shell, "id" | "command">): string {
 
 export function stopAgentResult(agent: { id: string; description: string }): string {
 	return JSON.stringify({ message: `Successfully stopped task: ${agent.id} (${agent.description})`, task_id: agent.id, task_type: "local_agent", command: agent.description });
+}
+
+export function readTail(path: string): { output: string; bytesTotal: number } {
+	try {
+		const fd = openSync(path, "r");
+		try {
+			const total = fstatSync(fd).size;
+			const buffer = Buffer.alloc(Math.min(total, OUTPUT_READ_BYTES));
+			const read = readSync(fd, buffer, 0, buffer.length, Math.max(0, total - buffer.length));
+			return { output: buffer.subarray(0, read).toString("utf8"), bytesTotal: total };
+		} finally {
+			closeSync(fd);
+		}
+	} catch {
+		return { output: "", bytesTotal: 0 };
+	}
+}
+
+export function viewOf(shell: Shell): ShellView {
+	return { status: shell.status, exitCode: shell.exitCode, command: shell.command, description: shell.description, startedAt: shell.startedAt, endedAt: shell.endedAt, ...readTail(shell.path) };
 }
 
 export function stopRow(shell: Pick<Shell, "command">): string {
@@ -184,6 +210,7 @@ if (process.env.INTENT_SHELLS_SELFTEST) {
 	check(completionSummary("x", "failed", 3) === 'Background command "x" failed with exit code 3' && completionSummary("x", "killed") === 'Background command "x" was stopped', "failed and stopped summaries follow Claude's Qje");
 	const note = taskNotification({ id: "b1", toolCallId: "t1", path: "P", status: "completed", description: "d", exitCode: 0 });
 	check(note.startsWith("<system-reminder>\n[SYSTEM NOTIFICATION - NOT USER INPUT]\n") && note.endsWith('<task-id>b1</task-id>\n<tool-use-id>t1</tool-use-id>\n<output-file>P</output-file>\n<status>completed</status>\n<summary>Background command "d" completed (exit code 0)</summary>\n</task-notification>\n</system-reminder>'), "the model hears Claude's task-notification, byte for byte (request dump of m6a-measure-bg)");
+	check(taskNotification({ id: "b1", toolCallId: "t1", path: "P", status: "killed", description: "Print and wait", stoppedByUser: true }).includes("<status>killed</status>\n<summary>Task \"Print and wait\" was stopped by the user</summary>"), "a shell stopped from the list tells the model Task \"desc\" was stopped by the user, status killed (m15-shells-mixed request 7)");
 	check(stopResult({ id: "b1", command: "c" }) === '{"message":"Successfully stopped task: b1 (c)","task_id":"b1","task_type":"local_bash","command":"c"}', "TaskStop answers with Claude's JSON");
 	check(stopAgentResult({ id: "a8e8fcf123ce39f3f", description: "Long sleeper" }) === '{"message":"Successfully stopped task: a8e8fcf123ce39f3f (Long sleeper)","task_id":"a8e8fcf123ce39f3f","task_type":"local_agent","command":"Long sleeper"}', "TaskStop on an agent answers with Claude's local_agent JSON (m6g-stop3 request-5)");
 	check(!autoBackgrounds("sleep 10") && autoBackgrounds("python x.py"), "a timed-out sleep is killed, anything else moves to the background (Htr = [\"sleep\"])");

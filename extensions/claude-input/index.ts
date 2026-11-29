@@ -125,7 +125,7 @@ export function hintRow(editor: string, width: number, muted: Paint): string {
 
 type Margin = { render: (width: number) => string[]; hinted?: boolean };
 
-function viewportMargin(): Margin | undefined {
+export function viewportMargin(): Margin | undefined {
 	const root = (globalThis as { __claudeViewport?: { root: { entries: { component: { entries?: { component: Margin }[] } }[] } } }).__claudeViewport?.root;
 	return root?.entries[1]?.component.entries?.[0]?.component;
 }
@@ -256,6 +256,15 @@ export default function (pi: ExtensionAPI) {
 		prompted.submitted = true;
 	});
 	pi.on("agent_settled", () => {
+		busy = false;
+	});
+	pi.on("session_before_compact", () => {
+		busy = true;
+	});
+	pi.on("session_compact", () => {
+		busy = false;
+	});
+	pi.on("session_compact_failed", () => {
 		busy = false;
 	});
 	pi.on("session_start", (_event, ctx) => {

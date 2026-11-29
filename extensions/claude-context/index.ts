@@ -1,6 +1,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { SettingsManager, shouldCompact } from "@earendil-works/pi-coding-agent";
 import { contextPercent } from "../claude-footer/index.ts";
+import { viewportMargin } from "../claude-input/index.ts";
 
 const NOTICE_MARGIN = 2;
 export const WARN_AT_PERCENT = 20;
@@ -71,25 +72,43 @@ export function noticeRow(text: string, width: number, paint: (text: string) => 
 	return " ".repeat(Math.max(0, width - text.length - NOTICE_MARGIN)) + paint(text);
 }
 
+export function marginWithNotice(margin: readonly string[], notice: readonly string[]): string[] {
+	return notice.length > 0 && margin.every((row) => row.trim() === "") ? [...notice] : [...margin, ...notice];
+}
+
 export default function (pi: ExtensionAPI) {
 	let requestRender = () => {};
+	const hooks = globalThis as { __claudeContextNotice?: (width: number) => string[] };
+	const noticeInMargin = () => {
+		const margin: { render: (width: number) => string[]; noticed?: boolean } | undefined = viewportMargin();
+		if (!margin || margin.noticed) return;
+		const base = margin.render.bind(margin);
+		margin.noticed = true;
+		margin.render = (width) => marginWithNotice(base(width), hooks.__claudeContextNotice?.(width) ?? []);
+	};
 	pi.on("message_end", () => requestRender());
 	pi.on("session_start", (_event, ctx) => {
 		if (!ctx.hasUI) return;
 		const settingsManager = SettingsManager.create(ctx.cwd, process.env.PI_CODING_AGENT_DIR);
 		ctx.ui.setWidget("claude-context", (tui, theme) => {
 			requestRender = () => tui.requestRender();
+			const notice = (width: number) => {
+				if ((globalThis as { __claudeTranscript?: boolean }).__claudeTranscript === true) return [];
+				try {
+					const low = contextLow(ctx.getContextUsage(), ctx.model, settingsManager.getCompactionSettings());
+					if (!low) return [];
+					const role = low.state === "critical" ? "error" : "muted";
+					return [noticeRow(low.text, width, (text) => theme.fg(role as never, text))];
+				} catch {
+					return [];
+				}
+			};
+			hooks.__claudeContextNotice = notice;
 			return {
 				render(width: number) {
-					if ((globalThis as { __claudeTranscript?: boolean }).__claudeTranscript === true) return [];
-					try {
-						const low = contextLow(ctx.getContextUsage(), ctx.model, settingsManager.getCompactionSettings());
-						if (!low) return [];
-						const role = low.state === "critical" ? "error" : "muted";
-						return [noticeRow(low.text, width, (text) => theme.fg(role as never, text))];
-					} catch {
-						return [];
-					}
+					if (tui.mode === "regular") return notice(width);
+					noticeInMargin();
+					return [];
 				},
 				invalidate() {},
 			};
@@ -140,6 +159,8 @@ if (process.env.CLAUDE_CONTEXT_SELFTEST) {
 	check(contextLow({ tokens: null, contextWindow: window }, haiku, settings) === null && contextLow(undefined, haiku, settings) === null, "no usage yet = no row");
 	check(noticeRow("10% until auto-compact", 132, (t) => t) === " ".repeat(108) + "10% until auto-compact", "right-aligned two columns in, like claude-keys' Esc notice and Claude's own row (measured indent 108 at 132 columns)");
 	check(noticeRow("x", 132, (t) => `[${t}]`)[131] === "]", "paint wraps the text without shifting the margin");
+
+	check(marginWithNotice([""], ["n"]).join("|") === "n" && marginWithNotice(["[2m [22m"], []).length === 1 && marginWithNotice(["tip"], ["n"]).join("|") === "tip|n", "the notice takes the blank row above the prompt box (Claude 2.1.332, m15-context-used)");
 
 	console.log("claude-context selftest OK");
 }

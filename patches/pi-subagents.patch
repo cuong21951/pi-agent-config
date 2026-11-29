@@ -2310,7 +2310,7 @@
    notify(message: string, type?: "info" | "warning" | "error"): void;
    custom<T>(
      factory: (tui: any, theme: Theme, keybindings: any, done: (result: T) => void) => { render(width: number): string[]; invalidate(): void; dispose?(): void },
-@@ -69,31 +75,134 @@
+@@ -69,31 +75,147 @@
  type WorkflowEntry = { kind: "workflow"; workflow: FleetWorkflow };
  type FleetEntry = MainEntry | WorkflowEntry | AgentEntry;
  
@@ -2394,6 +2394,19 @@
 +  return left + " ".repeat(Math.max(1, width - RIGHT_PADDING - visibleWidth(text) - visibleWidth(more))) + theme.fg("muted", more);
 +}
 +
++function shellsHoldDown(): boolean {
++  const globals = globalThis as { [key: symbol]: any };
++  const pill = globals[Symbol.for("pi-shells:pill")];
++  if (!pill || !(globals[Symbol.for("pi-shells:manager")]?.runningCount?.() > 0)) return false;
++  if (pill.focused) {
++    pill.release();
++    return false;
++  }
++  if (!pill.handoff) return true;
++  pill.handoff = false;
++  return false;
++}
++
 +export function fleetWindow(focus: number, count: number, size = MAX_AGENT_ROWS): { start: number; end: number } {
 +  const start = Math.min(Math.max(0, focus - size + 1), Math.max(0, count - size));
 +  return { start, end: Math.min(start + size, count) };
@@ -2464,7 +2477,7 @@
  }
  
  export class FleetList {
-@@ -108,8 +217,6 @@
+@@ -108,8 +230,6 @@
    private active = false;
    /** 0 = `main`, 1..N = subagents. */
    private selectedIndex = 0;
@@ -2473,7 +2486,7 @@
    private viewingAgentId: string | undefined;
    /** Injected by the extension; absent until workflows are wired (or at all). */
    private workflowSource: (() => readonly FleetWorkflow[]) | undefined;
-@@ -117,11 +224,15 @@
+@@ -117,11 +237,15 @@
    /**
     * Set while the workflow inspector is up.
     *
@@ -2492,7 +2505,7 @@
  
    constructor(
      private manager: AgentManager,
-@@ -132,18 +243,7 @@
+@@ -132,18 +256,7 @@
       * `showCost` setting.
       */
      private showCost: () => boolean = () => false,
@@ -2512,7 +2525,7 @@
    ) {}
  
    // ---- Lifecycle ----
-@@ -174,7 +274,8 @@
+@@ -174,7 +287,8 @@
     * Called when an agent finishes. The viewer (if open on it) stays open so the
     * final output remains readable, and the row lingers in the list — just refresh.
     */
@@ -2522,7 +2535,7 @@
      this.update();
    }
  
-@@ -182,7 +283,7 @@
+@@ -182,7 +296,7 @@
      if (this.timer) { clearInterval(this.timer); this.timer = undefined; }
      this.inputUnsub?.();
      this.inputUnsub = undefined;
@@ -2531,7 +2544,7 @@
      this.viewingAgentId = undefined;
      // No handle to close the workflow inspector with, but the list is going
      // away — leaving the id set would keep it swallowing input forever.
-@@ -191,7 +292,6 @@
+@@ -191,7 +305,6 @@
      this.widgetRegistered = false;
      this.tui = undefined;
      this.active = false;
@@ -2539,7 +2552,7 @@
      this.ui = undefined;
    }
  
-@@ -206,6 +306,7 @@
+@@ -206,6 +319,7 @@
  
      if (!hasRows) {
        if (this.widgetRegistered) {
@@ -2547,7 +2560,7 @@
          this.ui.setWidget(FLEET_KEY, undefined);
          this.widgetRegistered = false;
          this.tui = undefined;
-@@ -220,10 +321,10 @@
+@@ -220,10 +334,10 @@
      this.ensureTimer(); // keep stats ticking whenever the list is shown (e.g. after a re-enable)
  
      if (!this.widgetRegistered) {
@@ -2560,7 +2573,7 @@
            invalidate: () => { this.widgetRegistered = false; this.tui = undefined; },
          };
        }, { placement: "belowEditor" });
-@@ -235,21 +336,13 @@
+@@ -235,21 +349,13 @@
  
    // ---- Roster ----
  
@@ -2585,7 +2598,7 @@
        ))
        .sort((a, b) => a.startedAt - b.startedAt);
    }
-@@ -278,21 +371,16 @@
+@@ -278,21 +384,16 @@
        .filter(run =>
          run.status === "running"
          || run.status === "paused"
@@ -2609,7 +2622,11 @@
      ];
    }
  
-@@ -314,7 +402,7 @@
+@@ -311,10 +412,11 @@
+     // emits both, and matchesKey matches either) — act on press only, or every
+     // tap would move/fire twice. Repeats still pass through for held-key nav.
+     if (isKeyRelease(data)) return undefined;
++    if ((globalThis as { [key: symbol]: any })[Symbol.for("pi-shells:pill")]?.modal) return undefined;
      // While an overlay is open, let it own all input. Checked before the focus
      // test below, which would otherwise read the dialog holding the keyboard as
      // "the user left the list" and reset the selection out from under it.
@@ -2618,7 +2635,7 @@
      // Input listeners fire BEFORE the focused component, and dialogs
      // (ctx.ui.select/confirm/input, pi's own menus) swap the prompt editor out
      // while getEditorText() still reads the detached — empty — editor. So when
-@@ -324,6 +412,34 @@
+@@ -324,13 +426,41 @@
        return undefined;
      }
  
@@ -2653,7 +2670,15 @@
      if (!this.active) {
        // Activate: ↓ or ← at an empty prompt moves focus into the list.
        const isActivator = matchesKey(data, "down") || matchesKey(data, "left");
-@@ -354,6 +470,7 @@
+       // Gated on the roster, not the agents: a session whose only row is a
+       // workflow run still has somewhere to go, and requiring an agent would
+       // render the row but refuse to move into it.
+-      if (isActivator && this.roster().length > 1 && this.ui.getEditorText() === "") {
++      if (isActivator && this.roster().length > 1 && this.ui.getEditorText() === "" && !(matchesKey(data, "down") && shellsHoldDown())) {
+         this.active = true;
+         this.selectedIndex = 0;
+         this.update();
+@@ -354,6 +484,7 @@
      }
      if (matchesKey(data, "escape")) { this.deactivate(); return { consume: true }; }
      if (matchesKey(data, Key.enter)) { this.openSelected(); return { consume: true }; }
@@ -2661,7 +2686,7 @@
  
      // Any other key cancels navigation and flows to the editor.
      this.deactivate();
-@@ -382,14 +499,18 @@
+@@ -382,14 +513,18 @@
    private openSelected(): void {
      const entry = this.roster()[this.selectedIndex];
      if (!entry || entry.kind === "main") {
@@ -2683,7 +2708,7 @@
        this.viewingWorkflowId = entry.workflow.id;
        void Promise.resolve(this.openWorkflow?.(entry.workflow.id)).then(
          () => this.clearViewer(),
-@@ -397,147 +518,158 @@
+@@ -397,147 +532,158 @@
        );
        return;
      }

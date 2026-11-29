@@ -35,8 +35,8 @@ function cut(line: string, room: number): string[] {
 	return rows;
 }
 
-function outputLinesToRows(lines: string[], width: number): string[] {
-	return lines.flatMap((line) => cut(line, Math.max(1, width - INDENT.length - OUTPUT_MARGIN)));
+function outputLinesToRows(lines: string[], width: number, margin: number): string[] {
+	return lines.flatMap((line) => cut(line, Math.max(1, width - INDENT.length - margin)));
 }
 
 export function commandRows(command: string, width: number, paint: Paint): string[] {
@@ -60,26 +60,26 @@ function runningRows(lines: string[], width: number, paint: Paint, running: Runn
 	const elapsed = `(${Math.floor(running.elapsedMs / 1000)}s)`;
 	const hint = running.hint ? [paint("muted", INDENT + running.hint)] : [];
 	if (lines.length === 0) return [paint("muted", `${ELBOW}Running… ${elapsed}`), ...hint];
-	const tail = outputLinesToRows(lines.slice(-TAIL_ROWS), width).slice(-TAIL_ROWS);
+	const tail = outputLinesToRows(lines.slice(-TAIL_ROWS), width, OUTPUT_MARGIN).slice(-TAIL_ROWS);
 	const hidden = Math.max(0, lines.length - tail.length);
 	return [...tail.map((line, i) => paint("muted", (i === 0 ? ELBOW : INDENT) + line)), paint("muted", `${INDENT}${hidden > 0 ? `+${hidden} lines ` : ""}${elapsed}`), ...hint];
 }
 
 export function outputRows(bang: Bang, width: number, paint: Paint, running: Running = IDLE, newest = false): string[] {
 	const lines = printed(bang.outputLines);
-	const rows = settledRows(bang, lines, width, paint, running);
+	const rows = settledRows(bang, lines, width, paint, running, newest);
 	const keepsNewline = newest && bang.status === "error" && lines.length > 0 && bang.outputLines.at(-1) === "";
 	return keepsNewline ? [...rows, ""] : rows;
 }
 
-function settledRows(bang: Bang, lines: string[], width: number, paint: Paint, running: Running): string[] {
+function settledRows(bang: Bang, lines: string[], width: number, paint: Paint, running: Running, newest: boolean): string[] {
 	if (bang.status === "running") return runningRows(lines, width, paint, running);
 	const failed = bang.status === "error";
 	if (lines.length === 0) return failed ? [paint("muted", `${ELBOW}(No output)`)] : [`${paint("muted", ELBOW)}(Bash completed with no output)`];
 	const tone = (line: string) => (failed ? paint("error", line) : line);
 	const notice = backgroundNotice(lines.join("\n"));
-	const all = outputLinesToRows(notice ? [notice] : lines, width);
-	const shown = bang.expanded || all.length <= PREVIEW_ROWS + 1 ? all : all.slice(0, PREVIEW_ROWS);
+	const all = outputLinesToRows(notice ? [notice] : lines, width, bang.expanded || newest ? 0 : OUTPUT_MARGIN);
+	const shown = bang.expanded || newest || all.length <= PREVIEW_ROWS + 1 ? all : all.slice(0, PREVIEW_ROWS);
 	const hidden = all.length - shown.length;
 	const more = hidden > 0 ? [INDENT + tone(`${DIM}… +${hidden} lines${UNDIM}`)] : [];
 	return [...shown.map((line, i) => (i === 0 ? paint("muted", ELBOW) : INDENT) + tone(line)), ...more];
@@ -118,7 +118,9 @@ if (process.env.CLAUDE_MESSAGES_SELFTEST) {
 	check(outputRows(bang("complete", lines(4)), 80, plain).length === 4, "four rows all show");
 	check(outputRows(bang("complete", lines(5)), 80, plain).join("|") === `  ⎿  row 1|     row 2|     row 3|     ${DIM}… +2 lines${UNDIM}`, "five rows are three and a dim count of the rest");
 	check(outputRows(bang("complete", lines(30), true), 80, plain).length === 30, "ctrl+o shows every row");
+	check(outputRows(bang("complete", lines(30)), 80, plain, IDLE, true).length === 30 && outputRows(bang("complete", lines(30)), 80, plain, IDLE, false).length === 4, "the newest command keeps all its rows and folds when a later command is submitted (m15-bang-fold, Claude 2.1.332)");
 	check(outputRows(bang("complete", `${"y".repeat(140)}\nb\nc\nd`), 132, plain)[1] === `     ${"y".repeat(18)}`, "a long line is cut 10 columns short of the width and its rows count toward the three");
+	check(outputRows(bang("complete", `${"y".repeat(140)}\nb\nc\nd`), 132, plain, IDLE, true)[1] === `     ${"y".repeat(13)}` && outputRows(bang("complete", `${"y".repeat(140)}\nb\nc\nd`, true), 132, plain)[1] === `     ${"y".repeat(13)}`, "the newest command and ctrl+o draw a long line to the full terminal width, the folded rows stay 10 short (m15-bang-fold fw4/fw5 at 132 and 80 columns)");
 	check(outputRows(bang("complete", "one two three four"), 20, plain).join("|") === "  ⎿  one two th|     ree four", "the cut is by column, not at a word: Claude breaks a path mid-name (measure-bang-ctrlb)");
 	check(outputRows(bang("complete", "界".repeat(8)), 20, plain).join("|") === `  ⎿  ${"界".repeat(5)}|     ${"界".repeat(3)}`, "a wide character counts two columns, so no row overruns the terminal");
 	check(outputRows(bang("error", "boom"), 80, tagged).join("|") === "<muted>  ⎿  </muted><error>boom</error>", "a failed command's output is ff6666, with no exit-code row");

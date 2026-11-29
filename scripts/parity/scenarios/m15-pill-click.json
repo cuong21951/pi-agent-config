@@ -1,0 +1,58 @@
+{
+ "prompt": "Show the markdown sample.",
+ "rows": 24,
+ "steps": [
+  {
+   "sleep": 2
+  },
+  {
+   "keys": "\u001b[1;5F"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\u001b[5~"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "snap": "away"
+  },
+  {
+   "keys": "\u001b[<35;60;18M"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "snap": "hover"
+  },
+  {
+   "keys": "\u001b[<35;10;5M"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "snap": "leave"
+  },
+  {
+   "keys": "\u001b[<35;60;18M"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\u001b[<0;60;18M\u001b[<0;60;18m"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "snap": "clicked"
+  }
+ ],
+ "end": "."
+}

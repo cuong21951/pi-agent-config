@@ -1,0 +1,420 @@
+{
+ "prompt": "Transcript run one.",
+ "rows": 30,
+ "steps": [
+  {
+   "until": "closing one",
+   "timeout": 60
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "Second prompt here."
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "closing two",
+   "timeout": 30
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "Third prompt here."
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "closing three",
+   "timeout": 30
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "Fourth prompt here."
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "closing four",
+   "timeout": 30
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\u000f"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "open"
+  },
+  {
+   "keys": "\u001b[A"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "\u001b[A"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "up2"
+  },
+  {
+   "keys": "\u001b[B"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "down1"
+  },
+  {
+   "keys": "j"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "j"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "j2"
+  },
+  {
+   "keys": "k"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "k"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "k"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "k3"
+  },
+  {
+   "keys": "\u000e"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "\u000e"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "ctrl-n"
+  },
+  {
+   "keys": "\u0010"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "ctrl-p"
+  },
+  {
+   "keys": "\u0015"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "ctrl-u"
+  },
+  {
+   "keys": "\u0004"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "ctrl-d"
+  },
+  {
+   "keys": " "
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "space"
+  },
+  {
+   "keys": "b"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "b"
+  },
+  {
+   "keys": "\u0006"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "ctrl-f"
+  },
+  {
+   "keys": "\u0002"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "ctrl-b"
+  },
+  {
+   "keys": "\u001b[5~"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "pgup"
+  },
+  {
+   "keys": "\u001b[6~"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "pgdn"
+  },
+  {
+   "keys": "G"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "G"
+  },
+  {
+   "keys": "\u001b[H"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "home"
+  },
+  {
+   "keys": "\u001b[F"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "end"
+  },
+  {
+   "keys": "{"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "brace-prev"
+  },
+  {
+   "keys": "{"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "{"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "brace-prev2"
+  },
+  {
+   "keys": "}"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "brace-next"
+  },
+  {
+   "keys": "g"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "g"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "gg"
+  },
+  {
+   "keys": "}"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "brace-from-top"
+  },
+  {
+   "keys": "{{"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "brace-run"
+  },
+  {
+   "keys": "}}"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "brace-run-next"
+  },
+  {
+   "keys": "q"
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "exited"
+  }
+ ],
+ "end": ".",
+ "fixture": "findings/m6g/fixture",
+ "pi_mock": true,
+ "pi_mock_model": "claude-haiku-4-5-20251001",
+ "session": "findings/m15a/transcript.jsonl"
+}

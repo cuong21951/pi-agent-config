@@ -45,7 +45,7 @@ function outputRows(view: ShellView, width: number, p: Paint): string[] {
 	const room = box - 4;
 	const body = Array.from({ length: BOX_LINES }, (_, i) => `  │ ${clipTo(lines[i] ?? "", room).padEnd(room)} │`);
 	const more = view.bytesTotal > view.output.length ? ` of ${size(view.bytesTotal)}` : "";
-	return [`  ╭${"─".repeat(box - 2)}╮`, ...body, `  ╰${"─".repeat(box - 2)}╯`, `  ${p.italic(p.hex(GREY, `Showing ${lines.length} lines${more}`))}`];
+	return [`  ╭${"─".repeat(box - 2)}╮`, ...body, `  ╰${"─".repeat(box - 2)}╯`, `  ${p.italic(p.hex(GREY, `Showing ${lines.length} ${lines.length === 1 ? "line" : "lines"}${more}`))}`];
 }
 
 export function detailRows(view: ShellView, width: number, now: number, p: Paint): string[] {
@@ -66,10 +66,10 @@ export function detailRows(view: ShellView, width: number, now: number, p: Paint
 	];
 }
 
-export function pill(count: number, focused: boolean): string | undefined {
+export function pill(count: number, focused: boolean, agents = 0): string | undefined {
 	if (count === 0) return undefined;
-	const text = count === 1 ? "1 shell" : `${count} shells`;
-	return focused ? `\x1b[7m${text}\x1b[27m` : text;
+	const text = agents > 0 ? `${count + agents} background tasks` : count === 1 ? "1 shell" : `${count} shells`;
+	return focused ? `[7m${text}[27m` : text;
 }
 
 if (process.env.INTENT_DETAILS_SELFTEST) {
@@ -89,6 +89,8 @@ if (process.env.INTENT_DETAILS_SELFTEST) {
 	check(printed[9] === `  ╭${"─".repeat(126)}╮` && printed[10] === `  │ line 5${" ".repeat(118)} │` && printed[19] === `  │ line 14${" ".repeat(117)} │` && printed[20] === `  ╰${"─".repeat(126)}╯` && printed[21] === "  Showing 10 lines", "output: the last ten non-empty lines in a 128-wide round box, Showing 10 lines (m6a-details)");
 	check(detailRows({ ...running, status: "completed", exitCode: 0, endedAt: 3000 }, 40, 9000, plain)[4] === "  Status:   completed (exit code: 0)" && !detailRows({ ...running, status: "completed", exitCode: 0 }, 40, 0, plain).at(-1)!.includes("x to stop"), "a finished shell shows its exit code and no stop key");
 	check(tailLines("a\nb\n").join("|") === "a|b" && tailLines("a\nb").join("|") === "a|b" && tailLines("a\n\nb").join("|") === "a|b", "tail lines drop every empty slot");
-	check(pill(0, false) === undefined && pill(1, false) === "1 shell" && pill(2, false) === "2 shells" && pill(1, true) === "\x1b[7m1 shell\x1b[27m", "the pill counts shells and turns inverse when ↓ focuses it (raw capture: ESC[7m1 shell ESC[27m)");
+	check(pill(0, false) === undefined && pill(1, false) === "1 shell" && pill(1, true) === "\x1b[7m1 shell\x1b[27m", "the pill counts shells and turns inverse when ↓ focuses it (raw capture: ESC[7m1 shell ESC[27m)");
+	check(pill(2, true) === "[7m2 shells[27m" && pill(1, false, 1) === "2 background tasks" && pill(5, false) === "5 shells", "agents count into the pill as background tasks (m15-shells-mixed main; the ← for agents beside it in Claude's capture is other sessions, an accepted exception)");
+	check(detailRows({ ...running, output: "boom\n", bytesTotal: 5 }, 132, 0, plain).at(-3) === "  Showing 1 line", "one output line reads Showing 1 line (m15-shells-list details)");
 	console.log("All intent-tools details checks passed.");
 }

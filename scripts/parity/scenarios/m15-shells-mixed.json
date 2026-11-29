@@ -1,0 +1,107 @@
+{
+ "prompt": "M15 shellmix run.",
+ "fixture": "findings/m6g/fixture",
+ "pi_mock": true,
+ "session": "findings/m15c/shellmix.jsonl",
+ "end": "n1[\\s\\S]*✻ \\S+ for [^\n]*· done",
+ "steps": [
+  {
+   "until": "(?m)^● started\\.?",
+   "timeout": 90
+  },
+  {
+   "sleep": 3
+  },
+  {
+   "snap": "main"
+  },
+  {
+   "keys": "\u001b[B"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "snap": "pill"
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "list"
+  },
+  {
+   "keys": "\u001b[B"
+  },
+  {
+   "sleep": 0.7
+  },
+  {
+   "snap": "down"
+  },
+  {
+   "keys": "\u001b[B"
+  },
+  {
+   "sleep": 0.7
+  },
+  {
+   "snap": "down2"
+  },
+  {
+   "keys": "\u001b[A\u001b[A"
+  },
+  {
+   "sleep": 0.7
+  },
+  {
+   "snap": "top"
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "detail"
+  },
+  {
+   "keys": "\u001b[D"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "snap": "back"
+  },
+  {
+   "keys": "x"
+  },
+  {
+   "sleep": 3
+  },
+  {
+   "snap": "after-x"
+  },
+  {
+   "keys": "\u001b"
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "closed"
+  },
+  {
+   "until": "(?m)^● Agent \"Sleep briefly\" finished",
+   "timeout": 120
+  },
+  {
+   "sleep": 2
+  }
+ ]
+}

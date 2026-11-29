@@ -1,0 +1,25 @@
+{
+ "prompt": "M15 compact run.",
+ "fixture": "findings/m15d/fixture",
+ "pi_mock": true,
+ "session": "findings/m15d/compact.jsonl",
+ "rows": 30,
+ "end": "Compacted \\(ctrl\\+o to see full summary\\)",
+ "steps": [
+  {"until": "compactready[\\s\\S]*✻ \\S+ for [^\\n]*· done", "timeout": 120},
+  {"sleep": 1.5},
+  {"keys": "/compact keep the file names"},
+  {"sleep": 1},
+  {"keys": "\r"},
+  {"until": "Compacting", "timeout": 20},
+  {"sleep": 1},
+  {"snap": "esc-before"},
+  {"keys": "\u001b"},
+  {"sleep": 1.5},
+  {"snap": "esc-after"},
+  {"keys": "\r"},
+  {"until": "Compacting", "timeout": 20},
+  {"until": "Compacted \\(ctrl\\+o to see full summary\\)", "timeout": 120},
+  {"sleep": 1.5},
+  {"snap": "args-compacted"}
+]}

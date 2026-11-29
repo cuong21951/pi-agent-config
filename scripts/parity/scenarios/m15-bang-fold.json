@@ -1,0 +1,390 @@
+{
+ "prompt": "M15 bang fold run.",
+ "fixture": "findings/m6g/fixture",
+ "pi_mock": true,
+ "pi_mock_model": "claude-haiku-4-5-20251001",
+ "session": "findings/m15d/bangfold.jsonl",
+ "rows": 50,
+ "end": "seen-fz3[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+ "steps": [
+  {
+   "until": "ready[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 90
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "/clear"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "sleep": 2.5
+  },
+  {
+   "keys": "!python -c \"[print('fa3', i) for i in range(3)]\""
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-fa3[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "fa3"
+  },
+  {
+   "keys": "!python -c \"[print('fa4', i) for i in range(4)]\""
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-fa4[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "fa4"
+  },
+  {
+   "keys": "!python -c \"[print('fa5', i) for i in range(5)]\""
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-fa5[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "fa5"
+  },
+  {
+   "keys": "/clear"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "sleep": 2.5
+  },
+  {
+   "keys": "!python -c \"[print('fa6', i) for i in range(6)]\""
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-fa6[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "fa6"
+  },
+  {
+   "keys": "\u000f"
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "fa6-ctrl-o"
+  },
+  {
+   "keys": "\u001b"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "!python -c \"[print('fa12', i) for i in range(12)]\""
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-fa12[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "fa12-b"
+  },
+  {
+   "keys": "/clear"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "sleep": 2.5
+  },
+  {
+   "keys": "!python -c \"print('fw4 ' + 'w'*200); print('v'*200)\""
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-fw4[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "fw4"
+  },
+  {
+   "keys": "!python -c \"print('fw5 ' + 'w'*200); print('v'*200); print('u'*20)\""
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-fw5[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "fw5"
+  },
+  {
+   "keys": "!echo fz1"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-fz1[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "fz1"
+  },
+  {
+   "keys": "/clear"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "sleep": 2.5
+  },
+  {
+   "keys": "!python -c \"import sys; [print('feA', i, file=sys.stderr) for i in range(6)]\""
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-feA[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "feA"
+  },
+  {
+   "keys": "!python -c \"import sys; print('fmx out 1'); print('fmx err 1', file=sys.stderr); print('fmx out 2'); print('fmx err 2', file=sys.stderr); print('fmx out 3'); sys.exit(1)\""
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-fmx[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "fmx"
+  },
+  {
+   "keys": "!echo fz2"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-fz2[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "fz2"
+  },
+  {
+   "keys": "/clear"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "sleep": 2.5
+  },
+  {
+   "keys": "!python -c \"[print('fa6', i) for i in range(6)]\""
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-fa6[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "fa6-c"
+  },
+  {
+   "keys": "fplain"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-fplain[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "fplain"
+  },
+  {
+   "keys": "/clear"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "sleep": 2.5
+  },
+  {
+   "keys": "!python -c \"[print('fv', i) for i in range(3000)]\""
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-fv[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "fv"
+  },
+  {
+   "keys": "!echo fz3"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-fz3[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "fz3"
+  }
+ ]
+}

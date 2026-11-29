@@ -1,0 +1,414 @@
+{
+ "prompt": "Transcript run one.",
+ "rows": 30,
+ "steps": [
+  {
+   "until": "closing one",
+   "timeout": 60
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "Second prompt here."
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "closing two",
+   "timeout": 30
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "Third prompt here."
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "closing three",
+   "timeout": 30
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "Fourth prompt here."
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "closing four",
+   "timeout": 30
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\u000f"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "open"
+  },
+  {
+   "keys": "/"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "bar"
+  },
+  {
+   "keys": "n"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "e"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "e"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "typing"
+  },
+  {
+   "keys": "d"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "l"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "e"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "typed"
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "kept"
+  },
+  {
+   "keys": "n"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "n1"
+  },
+  {
+   "keys": "n"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "n2"
+  },
+  {
+   "keys": "n"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "n3"
+  },
+  {
+   "keys": "N"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "prev"
+  },
+  {
+   "keys": "k"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "scrolled"
+  },
+  {
+   "keys": "n"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "n-after-scroll"
+  },
+  {
+   "keys": "/"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "bar2"
+  },
+  {
+   "keys": "z"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "z"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "z"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "typed2"
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "nomatch"
+  },
+  {
+   "keys": "\u001b"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "esc-restore"
+  },
+  {
+   "keys": "/"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "bar3"
+  },
+  {
+   "keys": "\u007f"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "\u007f"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "\u007f"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "\u007f"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "bs"
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "empty-after-bs"
+  },
+  {
+   "keys": "h"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "a"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "y"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "two"
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "enter2"
+  },
+  {
+   "keys": "n"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "n-hay"
+  },
+  {
+   "keys": "/"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "x"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "keys": "\u001b"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "slash-esc"
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "exit-q"
+  },
+  {
+   "keys": "q"
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "exited"
+  }
+ ],
+ "end": ".",
+ "fixture": "findings/m6g/fixture",
+ "pi_mock": true,
+ "pi_mock_model": "claude-haiku-4-5-20251001",
+ "session": "findings/m15a/transcript.jsonl"
+}

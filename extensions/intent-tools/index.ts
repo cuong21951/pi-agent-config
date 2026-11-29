@@ -1,11 +1,11 @@
 import { createBashTool, createLocalBashOperations, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { matchesKey, truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { randomUUID } from "node:crypto";
-import { closeSync, fstatSync, openSync, readSync, statSync } from "node:fs";
+import { closeSync, openSync, readSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { Type } from "typebox";
 import { describeTool, dynamic, failed, finished, groupRow, joinOnExecute, watch } from "../claude-tools/rows.ts";
-import { detailRows, OUTPUT_READ_BYTES, type Paint, pill, type ShellView } from "./details.ts";
+import { detailRows, type Paint, pill } from "./details.ts";
 import { backgroundLines, CLAUDE_BASH_MAX_CHARS, DEFAULT_TIMEOUT_SECONDS, describeBash, displayOutput, exitCodeOf, moreOutputNote, rejectedLines, resultLines, stopCallLine, stopResultLine, timedOutError, verboseCallLine, withDefaultTimeout } from "./render.ts";
 import {
 	adopt,
@@ -13,7 +13,7 @@ import {
 	BACKGROUND_HINT_AFTER_MS,
 	BASH_BACKGROUND_GUIDANCE,
 	backgroundNotice,
-	completionSummary,
+	stopSummary,
 	outputPath,
 	type Reason,
 	RUN_IN_BACKGROUND_DESCRIPTION,
@@ -27,6 +27,7 @@ import {
 	stopResult,
 	taskId,
 	taskNotification,
+	viewOf,
 } from "./shells.ts";
 
 const heads = new Map<string, string | undefined>();
@@ -58,26 +59,6 @@ function readFileHead(path: string): string | undefined {
 	}
 }
 
-function readTail(path: string): { output: string; bytesTotal: number } {
-	try {
-		const fd = openSync(path, "r");
-		try {
-			const total = fstatSync(fd).size;
-			const buffer = Buffer.alloc(Math.min(total, OUTPUT_READ_BYTES));
-			const read = readSync(fd, buffer, 0, buffer.length, Math.max(0, total - buffer.length));
-			return { output: buffer.subarray(0, read).toString("utf8"), bytesTotal: total };
-		} finally {
-			closeSync(fd);
-		}
-	} catch {
-		return { output: "", bytesTotal: 0 };
-	}
-}
-
-function viewOf(shell: Shell): ShellView {
-	return { status: shell.status, exitCode: shell.exitCode, command: shell.command, description: shell.description, startedAt: shell.startedAt, endedAt: shell.endedAt, ...readTail(shell.path) };
-}
-
 function backgroundAgents(): number {
 	const fleet = (globalThis as Record<symbol, unknown>)[Symbol.for("pi-subagents:manager")] as { backgroundRunningCount?: () => number } | undefined;
 	return typeof fleet?.backgroundRunningCount === "function" ? fleet.backgroundRunningCount() : 0;
@@ -105,15 +86,20 @@ export default function (pi: ExtensionAPI) {
 	const params = originalBash.parameters as Record<string, any>;
 	const foreground = new Map<string, Foreground>();
 	let sessionId = "session";
+	const heldStops: Array<{ customType: string; content: string; display: boolean; details: { summary: string; status: string } }> = [];
 	let refreshStatus = () => {};
+	let ticker: ReturnType<typeof setInterval> | undefined;
+	pi.events.on(MODAL_EVENT, (open) => {
+		const state = (globalThis as { [key: symbol]: { modal?: boolean } | undefined })[Symbol.for("pi-shells:pill")];
+		if (state) state.modal = open === true;
+	});
 
 	const notify = (shell: Shell) => {
 		refreshStatus();
-		if (shell.stoppedByModel) return;
-		pi.sendMessage(
-			{ customType: NOTIFICATION, content: taskNotification(shell), display: true, details: { summary: completionSummary(shell.description, shell.status, shell.exitCode) } },
-			{ deliverAs: "followUp", triggerTurn: true },
-		);
+		if (shell.stoppedQuietly) return;
+		const message = { customType: NOTIFICATION, content: taskNotification(shell), display: true, details: { summary: stopSummary(shell), status: shell.status } };
+		if (shell.stoppedByUser) heldStops.push(message);
+		else pi.sendMessage(message, { deliverAs: "followUp", triggerTurn: true });
 	};
 
 	const background = (run: Run, toolCallId: string, p: BashParams, reason: Reason, timeoutMs?: number): Result => {
@@ -228,18 +214,34 @@ export default function (pi: ExtensionAPI) {
 		sessionId = ctx.sessionManager.getSessionId();
 		if (!ctx.hasUI) return;
 		let focused = false;
+		let shown: string | undefined;
+		const pillState = ((globalThis as { [key: symbol]: unknown })[Symbol.for("pi-shells:pill")] ??= { focused: false, handoff: false, release: () => {} }) as { focused: boolean; handoff: boolean; modal?: boolean; release: () => void };
 		refreshStatus = () => {
 			const count = registry.runningCount();
 			if (count === 0) focused = false;
-			ctx.ui.setStatus(SHELL_STATUS, pill(count, focused));
+			pillState.focused = focused;
+			const text = pill(count, focused, backgroundAgents());
+			if (text === shown) return;
+			shown = text;
+			ctx.ui.setStatus(SHELL_STATUS, text);
 		};
 		const focus = (on: boolean) => {
 			focused = on;
 			refreshStatus();
 		};
+		pillState.release = () => focus(false);
+		clearInterval(ticker);
+		ticker = setInterval(() => refreshStatus(), 1000);
+		ticker.unref();
 		const openDetails = () => {
-			const shell = [...registry.shells.values()].filter((s) => s.status === "running").at(-1);
+			const running = [...registry.shells.values()].filter((s) => s.status === "running");
+			const shell = running.at(-1);
 			if (!shell) return;
+			const dialog = (globalThis as { [key: symbol]: unknown })[Symbol.for("pi-tasks:dialog")];
+			if ((running.length > 1 || backgroundAgents() > 0) && typeof dialog === "function") {
+				void dialog(ctx, "─");
+				return;
+			}
 			pi.events.emit(MODAL_EVENT, true);
 			void ctx.ui.custom<void>(
 				(tui, theme, _keybindings, done) => {
@@ -254,6 +256,7 @@ export default function (pi: ExtensionAPI) {
 						invalidate() {},
 						handleInput(input: string) {
 							if (input === "x" && shell.status === "running") {
+								shell.stoppedByUser = true;
 								shell.stop();
 								close();
 							} else if (matchesKey(input, "escape") || matchesKey(input, "enter") || input === " " || matchesKey(input, "left")) close();
@@ -266,7 +269,13 @@ export default function (pi: ExtensionAPI) {
 		refreshStatus();
 		let chordAt = 0;
 		ctx.ui.onTerminalInput((data: string) => {
+			if (pillState.modal) return undefined;
 			if (focused) {
+				if (matchesKey(data, "down") && backgroundAgents() > 0) {
+					pillState.handoff = true;
+					focus(false);
+					return undefined;
+				}
 				focus(false);
 				if (matchesKey(data, "down") || matchesKey(data, "enter")) {
 					openDetails();
@@ -275,7 +284,7 @@ export default function (pi: ExtensionAPI) {
 				if (matchesKey(data, "up") || matchesKey(data, "escape")) return { consume: true };
 				return undefined;
 			}
-			if (matchesKey(data, "down") && registry.runningCount() > 0 && ctx.ui.getEditorText() === "" && backgroundAgents() === 0) {
+			if (matchesKey(data, "down") && registry.runningCount() > 0 && ctx.ui.getEditorText() === "") {
 				focus(true);
 				return { consume: true };
 			}
@@ -291,19 +300,25 @@ export default function (pi: ExtensionAPI) {
 		});
 	});
 
+	pi.on("agent_start", () => {
+		for (const message of heldStops.splice(0)) pi.sendMessage(message, { deliverAs: "steer" });
+	});
+
 	pi.on("session_shutdown", () => {
 		refreshStatus = () => {};
+		clearInterval(ticker);
 		for (const shell of registry.shells.values()) {
 			if (shell.status !== "running") continue;
-			shell.stoppedByModel = true;
+			shell.stoppedQuietly = true;
 			shell.stop();
 		}
 		for (const run of registry.runs) run.abort();
 	});
 
-	pi.registerMessageRenderer<{ summary?: string }>(NOTIFICATION, (message, _options, theme) => {
+	pi.registerMessageRenderer<{ summary?: string; status?: string }>(NOTIFICATION, (message, _options, theme) => {
 		const summary = message.details?.summary ?? "";
-		return dynamic((width) => [truncateToWidth(theme.fg("borderAccent", "● ") + summary, width)]);
+		const dot = message.details?.status === "failed" ? "error" : message.details?.status === "killed" ? "warning" : "borderAccent";
+		return dynamic((width) => [truncateToWidth(theme.fg(dot, "● ") + summary, width)]);
 	});
 
 	pi.registerTool({
@@ -379,7 +394,7 @@ export default function (pi: ExtensionAPI) {
 			}
 			const shell = registry.shells.get(key);
 			if (!shell) throw new Error(`No task found with ID: ${key}`);
-			shell.stoppedByModel = true;
+			shell.stoppedQuietly = true;
 			shell.stop();
 			return { content: [{ type: "text", text: stopResult(shell) }], details: { command: shell.command } };
 		},

@@ -1,0 +1,229 @@
+{
+ "prompt": "lvla",
+ "fixture": "findings/m15d/fixture",
+ "pi_mock": true,
+ "session": "findings/m15d/ctxladder.jsonl",
+ "rows": 30,
+ "end": "seen-lvll[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+ "steps": [
+  {
+   "until": "seen-lvla[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 90
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "lvla"
+  },
+  {
+   "keys": "lvlb"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-lvlb[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "lvlb"
+  },
+  {
+   "keys": "lvlc"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-lvlc[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "lvlc"
+  },
+  {
+   "keys": "lvld"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-lvld[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "lvld"
+  },
+  {
+   "keys": "lvle"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-lvle[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "lvle"
+  },
+  {
+   "keys": "lvlf"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-lvlf[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "lvlf"
+  },
+  {
+   "keys": "lvlg"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-lvlg[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "lvlg"
+  },
+  {
+   "keys": "lvlh"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-lvlh[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "lvlh"
+  },
+  {
+   "keys": "lvli"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-lvli[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "lvli"
+  },
+  {
+   "keys": "lvlj"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-lvlj[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "lvlj"
+  },
+  {
+   "keys": "lvlk"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-lvlk[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "lvlk"
+  },
+  {
+   "keys": "lvll"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-lvll[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "lvll"
+  }
+ ]
+}

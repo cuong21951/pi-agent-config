@@ -11,7 +11,7 @@ AGENT_PLACEHOLDER = re.compile(r"^❯\s+Message @\S+…$")
 VOLATILE = [
     (PLACEHOLDER, '❯ Try "<example>"'),
     (re.compile(r"✻ \S+ for .*?· done .*$"), "✻ <verb> for <time> · done <clock>"),
-    (re.compile(r"^[·✢*✶✻✽] \S+…"), "<spinner> <verb>…"),
+    (re.compile(r"^[·✢*✶✻✽] [^…]+…"), "<spinner> <verb>…"),
     (DURATION := re.compile(r"\b(?:\d+d )?(?:\d+h )?(?:\d+m )?\d+(?:\.\d+)?m?s\b"), "<n>s"),
     (re.compile(r"↓ \d+(?:\.\d+)?k? tokens"), "↓ <n> tokens"),
     (re.compile(r"(?<=\S) {2,}(?=<n>s · ↓ <n> tokens$)"), "  "),
@@ -235,7 +235,7 @@ def describe(style):
     return f"fg={style[1]} bg={style[2]} bold={style[3]}" + (" italic" if style[4] else "") + (" dim" if style[5] else "")
 
 
-SPINNER = re.compile(r"^[·✢*✶✻✽] \S+…")
+SPINNER = re.compile(r"^[·✢*✶✻✽] [^…]+…")
 
 
 def animated(line):

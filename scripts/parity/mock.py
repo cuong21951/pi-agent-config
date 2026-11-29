@@ -324,6 +324,9 @@ def event_count(blocks):
 
 RECAP_ASK = "The user stepped away and is coming back."
 RECAP_REPLY = "Goal is to keep the recap row identical in both harnesses, and the shell commands already ran without errors. Next is to compare the two screens."
+COMPACT_ASKS = ("Your task is to create a detailed summary of the conversation so far", "You are a context summarization assistant")
+COMPACT_PACE_S = 4
+COMPACT_REPLY = "<analysis>Compaction sample analysis.</analysis>\n<summary>\n1. Primary Request and Intent:\n   Keep the compaction rows identical in both harnesses.\n\n2. Current Work:\n   The compaction sample finished and waits for the next prompt.\n</summary>"
 failures = {}
 lock = threading.Lock()
 
@@ -359,6 +362,10 @@ class Handler(BaseHTTPRequestHandler):
         if RECAP_ASK in json.dumps((body.get("messages") or [{}])[-1].get("content"), ensure_ascii=False):
             log({"kind": "recap"})
             return self.stream(body, [{"type": "text", "text": RECAP_REPLY}], "end_turn")
+        if any(ask in json.dumps([body.get("system"), (body.get("messages") or [{}])[-1].get("content")], ensure_ascii=False) for ask in COMPACT_ASKS):
+            log({"kind": "compact"})
+            time.sleep(0 if a.no_pace else COMPACT_PACE_S)
+            return self.stream(body, [{"type": "text", "text": COMPACT_REPLY}], "end_turn", {"output": 1200})
         tools = [t.get("name") for t in body.get("tools", [])]
         main_tool = "read" if a.pi else "Read"
         if "web_search" in tools and main_tool not in tools:

@@ -1,0 +1,291 @@
+{
+ "prompt": "Transcript run one.",
+ "rows": 30,
+ "steps": [
+  {
+   "until": "closing one",
+   "timeout": 60
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "Second prompt here."
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "closing two",
+   "timeout": 30
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "Third prompt here."
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "closing three",
+   "timeout": 30
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "Fourth prompt here."
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "closing four",
+   "timeout": 30
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\u000f"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "open"
+  },
+  {
+   "keys": "?"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "help-132"
+  },
+  {
+   "keys": "?"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "help-closed"
+  },
+  {
+   "keys": "?"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "help-again"
+  },
+  {
+   "keys": "k"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "help-k"
+  },
+  {
+   "keys": "/"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "help-slash"
+  },
+  {
+   "keys": "\u001b"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "slash-esc"
+  },
+  {
+   "keys": "?"
+  },
+  {
+   "sleep": 0.4
+  },
+  {
+   "sleep": 0.8
+  },
+  {
+   "snap": "help-3"
+  },
+  {
+   "resize": [
+    30,
+    112
+   ]
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "w112"
+  },
+  {
+   "resize": [
+    30,
+    111
+   ]
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "w111"
+  },
+  {
+   "resize": [
+    30,
+    100
+   ]
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "w100"
+  },
+  {
+   "resize": [
+    30,
+    91
+   ]
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "w91"
+  },
+  {
+   "resize": [
+    30,
+    90
+   ]
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "w90"
+  },
+  {
+   "resize": [
+    30,
+    86
+   ]
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "w86"
+  },
+  {
+   "resize": [
+    30,
+    85
+   ]
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "w85"
+  },
+  {
+   "resize": [
+    30,
+    80
+   ]
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "w80"
+  },
+  {
+   "resize": [
+    30,
+    50
+   ]
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "w50"
+  },
+  {
+   "keys": "?"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "snap": "w50-closed"
+  },
+  {
+   "keys": "?"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "snap": "w50-open"
+  }
+ ],
+ "end": ".",
+ "fixture": "findings/m6g/fixture",
+ "pi_mock": true,
+ "pi_mock_model": "claude-haiku-4-5-20251001",
+ "session": "findings/m15a/transcript.jsonl"
+}

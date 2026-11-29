@@ -11,13 +11,14 @@ LIVE = ["task", "interrupt", "mcp", "skill", "question", "question-multi", "ques
         "m4b-unknown-command", "m4b-typo-command", "slash-nearest", "slash-skill", "m4b-narrow-footer", "m4b-queued-message", "m2-permission-decline", "m2-edit-permission",
         "m4c-long-line", "m4d-bash-rows", "m5a-parallel-fail", "m4d-decline-edit", "m6c-resume-empty", "m6d-panels", "m6e-mcp-panel",
         "m6a-bg", "m6a-timeout", "m6a-ctrlb", "m6a-sendnow", "m6a-stop", "m6a-details", "m6f-view",
-        "m6g-notify", "m6g-types", "m6g-sendrun", "m6g-resume", "m6g-stop", "m6g-cap", "m6g-fable", "m6g-fork", "m6g-nest", "m6g-nofork", "m6j-input-clear", "m6j-interrupt-queued", "m10-multiline-hint", "m13-bang", "m15-paste", "m14b-recap",
+        "m6g-notify", "m6g-types", "m6g-sendrun", "m6g-resume", "m6g-stop", "m6g-cap", "m6g-fable", "m6g-fork", "m6g-nest", "m6g-nofork", "m6j-input-clear", "m6j-interrupt-queued", "m10-multiline-hint", "m13-bang", "m15-paste", "m14b-recap", "m15-transcript-keys", "m15-transcript-search", "m15-transcript-help", "m15-transcript-narrow", "m15-compact", "m15-compact-esc", "m15-compact-none", "m15-bang-fold", "m15-context-used", "m15-shells-list", "m15-shells-mixed",
         "screen-newmsg", "screen-size-132x60", "screen-size-80x24", "screen-size-60x40", "screen-resize-tool"]
 REPLAYED = {
     "thinking.jsonl": "Thinking sample.",
     "markdown.jsonl": "Show the markdown sample.",
     "markdown-langs.jsonl": "Show the markdown langs sample.",
     "markdown-tight.jsonl": "Show the markdown tight sample.",
+    "m15-loose-list.jsonl": "Show the loose list sample.",
     "error.jsonl": "Error sample.",
     "error-width.jsonl": "Error width sample.",
     "wrap.jsonl": "Wrap sample.",
@@ -27,12 +28,14 @@ REPLAYED = {
     "m5b-context-low.jsonl": "keep going",
 }
 NO_DONE_LINE = ("error.jsonl", "error-width.jsonl")
-KNOWN = {"m6g-sendrun": ("5 differences", "a subagent's running Bash does not move to the background when a message arrives: M18")}
+KNOWN = {"m6g-sendrun": ("5 differences", "a subagent's running Bash does not move to the background when a message arrives: M18"), "m15-shells-mixed": ("7 differences", "the accepted out-of-scope model warning row leaves two blank rows above every bottom-anchored dialog snap; the screens match otherwise")}
 REPLAYED_SCENARIOS = {
     "m6b-todos": "m6b-todos.jsonl",
     "m6b-midturn": "m6b-midturn.jsonl",
     "screen-scroll": "markdown.jsonl",
     "screen-sticky": "markdown.jsonl",
+    "m15-sticky-click": "markdown.jsonl",
+    "m15-pill-click": "markdown.jsonl",
     "thinking-md": "thinking-md.jsonl",
 }
 

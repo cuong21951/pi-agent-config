@@ -347,7 +347,7 @@ const EDITS = [
 	],
 	[
 		"screen=this.compositeScrollToEndIndicator(screen,nextLayout,width),",
-		"screen=this.compositeScrollToEndIndicator(screen,nextLayout,width),screen=globalThis.__claudeStickyPrompt?.(screen,nextLayout.primaryScrollView??this.implicitScrollView,getScrollViewBox(nextLayout,nextLayout.primaryScrollView??this.implicitScrollView),width)??screen,",
+		"screen=this.compositeScrollToEndIndicator(screen,nextLayout,width),screen=globalThis.__claudeStickyPrompt?.(screen,nextLayout.primaryScrollView??this.implicitScrollView,getScrollViewBox(nextLayout,nextLayout.primaryScrollView??this.implicitScrollView),width)??screen,screen=globalThis.__claudeTranscriptPaint?.(screen,nextLayout.primaryScrollView??this.implicitScrollView,getScrollViewBox(nextLayout,nextLayout.primaryScrollView??this.implicitScrollView),width)??screen,",
 	],
 	[
 		'return{transcript,root:new VStack([{component:transcript,basis:0,grow:1,shrink:1,minSize:1},{component:dock,basis:"auto",grow:0,shrink:1,minSize:1}])}',
@@ -502,6 +502,38 @@ const EDITS = [
 	[
 		'if((await this.runtimeHost.newSession()).cancelled)return;this.chatContainer.addChild(new Spacer(1)),this.chatContainer.addChild(new UserMessageComponent(this.clearCommandText??"/new"))',
 		'if((await this.runtimeHost.newSession()).cancelled)return;this.chatContainer.addChild(new UserMessageComponent(this.clearCommandText??"/new"))',
+	],
+	[
+		'renderedAnyLine||lines.push(firstPrefix),token.loose&&!isLastItem&&lines.push("")}return lines}',
+		'renderedAnyLine||lines.push(firstPrefix)}return lines}',
+	],
+	[
+		'let itemLines=this.renderToken(itemToken,itemWidth,void 0,styleContext);for(let line of itemLines)for(let wrappedLine of wrapTextWithAnsi(line,itemWidth)){let linePrefix=renderedAnyLine?continuationPrefix:firstPrefix;',
+		'let isCode=itemToken.type==="code",itemLines=this.renderToken(itemToken,isCode?width:itemWidth,void 0,styleContext);for(let line of itemLines)for(let wrappedLine of wrapTextWithAnsi(line,isCode?width:itemWidth)){let linePrefix=isCode?"":renderedAnyLine?continuationPrefix:firstPrefix;',
+	],
+	[
+		'handleMouseEvent(raw){let isMotion=(raw.button&32)!==0,type=',
+		'handleMouseEvent(raw){if(globalThis.__claudeMouse?.(raw,this))return;let isMotion=(raw.button&32)!==0,type=',
+	],
+	[
+		"this.editor.setText(\"\"),await this.handleCompactCommand(customInstructions);return}",
+		"this.editor.setText(\"\"),await this.handleCompactCommand(customInstructions,text);return}",
+	],
+	[
+		"async handleCompactCommand(customInstructions){this.clearStatusIndicator();try{await this.session.compact(customInstructions)}catch{}}",
+		"async handleCompactCommand(customInstructions,text=\"/compact\"){this.clearStatusIndicator();let spacer=new Spacer(1),row=new UserMessageComponent(text,this.getMarkdownThemeWithSettings(),this.outputPad,this.getMarkdownTransformers());this.chatContainer.children.length>0&&this.chatContainer.addChild(spacer),this.chatContainer.addChild(row),this.claudeCompact={rows:[spacer,row],text},this.ui.requestRender();try{await this.session.compact(customInstructions)}catch{}}claudeCompactAbort(){let kept=this.claudeCompact;this.claudeCompact=void 0,kept&&(kept.rows.forEach(row=>this.chatContainer.removeChild(row)),this.editor.setText(kept.text))}claudeCompactError(message){this.claudeCompact=void 0;let text=message.replace(/^Compaction failed: /,\"\");this.session.messages.length===0&&/^Nothing to compact/.test(text)&&(text=\"No messages to compact\"),this.chatContainer.addChild(new Text(theme.fg(\"muted\",\"  \\u23BF \\u00a0\")+theme.fg(\"error\",\"Error: \"+text),0,0))}",
+	],
+	[
+		"this.showStatusIndicator(new CompactionStatusIndicator(this.ui,event.reason)),this.ui.requestRender();break}case\"compaction_end\":",
+		"globalThis.__claudeCompact?.start(event)||this.showStatusIndicator(new CompactionStatusIndicator(this.ui,event.reason)),this.ui.requestRender();break}case\"compaction_end\":",
+	],
+	[
+		"this.clearStatusIndicator(\"compaction\"),event.aborted)event.reason===\"manual\"?this.showError(\"Compaction cancelled\"):this.showStatus(\"Auto-compaction cancelled\");else if(event.result){let entries=this.sessionManager.buildContextEntries();if(entries[0]?.type!==\"compaction\")throw new Error(\"Completed compaction is missing from the session context\");this.chatContainer.clear(),this.renderSessionEntries(entries.slice(1)),this.addMessageToChat(createCompactionSummaryMessage(event.result.summary,event.result.tokensBefore,new Date().toISOString())),event.result.usage&&",
+		"this.clearStatusIndicator(\"compaction\"),globalThis.__claudeCompact?.end(),event.aborted)event.reason===\"manual\"?this.claudeCompactAbort():this.showStatus(\"Auto-compaction cancelled\");else if(event.result){let entries=this.sessionManager.buildContextEntries();if(entries[0]?.type!==\"compaction\")throw new Error(\"Completed compaction is missing from the session context\");let summaryRow=new CompactionSummaryMessageComponent(createCompactionSummaryMessage(event.result.summary,event.result.tokensBefore,new Date().toISOString()),this.getMarkdownThemeWithSettings());summaryRow.setExpanded(this.toolOutputExpanded),this.claudeCompact=void 0,this.chatContainer.addChild(summaryRow),(globalThis.__claudeCompactRows?.(event.result)??[]).forEach(row=>this.chatContainer.addChild(row)),event.result.usage&&",
+	],
+	[
+		"else event.errorMessage&&(event.reason===\"manual\"?this.showError(event.errorMessage):(",
+		"else event.errorMessage&&(event.reason===\"manual\"?this.claudeCompactError(event.errorMessage):(",
 	],
 ];
 

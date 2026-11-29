@@ -1,0 +1,77 @@
+{
+ "prompt": "lvla",
+ "fixture": "findings/m15d/fixture",
+ "pi_mock": true,
+ "session": "findings/m15d/ctxedge.jsonl",
+ "rows": 30,
+ "end": "seen-lvld[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+ "steps": [
+  {
+   "until": "seen-lvla[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 90
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "lvla"
+  },
+  {
+   "keys": "lvlb"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-lvlb[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "lvlb"
+  },
+  {
+   "keys": "lvlc"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-lvlc[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "lvlc"
+  },
+  {
+   "keys": "lvld"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\r"
+  },
+  {
+   "until": "seen-lvld[\\s\\S]*✻ \\S+ for [^\\n]*· done",
+   "timeout": 60
+  },
+  {
+   "sleep": 1.5
+  },
+  {
+   "snap": "lvld"
+  }
+ ]
+}

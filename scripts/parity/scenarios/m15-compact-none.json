@@ -1,0 +1,16 @@
+{
+ "prompt": "",
+ "fixture": "findings/m15d/fixture",
+ "pi_mock": true,
+ "session": "findings/m15d/compact.jsonl",
+ "rows": 30,
+ "end": "Error: No messages to compact",
+ "steps": [
+  {"sleep": 1.5},
+  {"keys": "/compact"},
+  {"sleep": 1},
+  {"keys": "\r"},
+  {"until": "Error: No messages to compact", "timeout": 20},
+  {"sleep": 1.5},
+  {"snap": "empty"}
+]}

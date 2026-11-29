@@ -1,0 +1,139 @@
+{
+ "prompt": "Show the markdown sample.",
+ "rows": 24,
+ "steps": [
+  {
+   "sleep": 2
+  },
+  {
+   "keys": "\u001b[1;5F"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\u001b[5~"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\u001b[5~"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\u001b[<64;20;8M\u001b[<64;20;8M\u001b[<64;20;8M"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\u001b[<65;20;8M"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "snap": "bar"
+  },
+  {
+   "keys": "\u001b[<35;10;1M"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "snap": "hover"
+  },
+  {
+   "keys": "\u001b[<35;10;12M"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "snap": "leave"
+  },
+  {
+   "keys": "\u001b[<35;10;1M"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "keys": "\u001b[<0;10;1M\u001b[<0;10;1m"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "snap": "clicked"
+  },
+  {
+   "keys": "\u001b[<35;10;12M"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "snap": "after-leave"
+  },
+  {
+   "keys": "\u001b[<65;20;8M"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "snap": "down1"
+  },
+  {
+   "keys": "\u001b[<65;20;8M"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "snap": "down2"
+  },
+  {
+   "keys": "\u001b[<64;20;8M"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "snap": "up1"
+  },
+  {
+   "keys": "\u001b[<64;20;8M\u001b[<64;20;8M"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "snap": "up3"
+  },
+  {
+   "keys": "\u001b[<65;20;8M"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "snap": "again1"
+  },
+  {
+   "keys": "\u001b[<65;20;8M"
+  },
+  {
+   "sleep": 1
+  },
+  {
+   "snap": "again2"
+  }
+ ],
+ "end": "."
+}

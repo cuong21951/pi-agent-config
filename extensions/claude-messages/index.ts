@@ -1,6 +1,7 @@
 import { AssistantMessageComponent, type ExtensionAPI, UserMessageComponent } from "@earendil-works/pi-coding-agent";
 import { HINT } from "../intent-tools/shells.ts";
 import { type Bang, type BangMessage, bangBlocks, bangRows } from "./bang.ts";
+import { type CompactResult, compactRows } from "./compact.ts";
 import { installBangMode, type Mode } from "./bang-mode.ts";
 import { patchGutters, setAwaiting, setPaint } from "./gutter.ts";
 import { displayPasted, expandForModel, PASTE_RULE, pasteId } from "./paste.ts";
@@ -13,6 +14,7 @@ type Hooks = {
 	__claudePasteSubmit?: (text: string, pastes: Map<number, string>) => string | undefined;
 	__claudePasteShown?: (text: string) => string;
 	__claudePasteKept?: (text: string) => string | undefined;
+	__claudeCompactRows?: (result: CompactResult) => unknown[];
 };
 
 const hooks = globalThis as Hooks;
@@ -65,6 +67,7 @@ export default function (pi: ExtensionAPI) {
 		const theme = ctx.ui.theme;
 		setPaint((role, text) => theme.fg(role as never, text));
 		const paint = (role: string, text: string) => theme.fg(role as never, text);
+		hooks.__claudeCompactRows = (result) => compactRows(result, ctx.cwd, paint);
 		const started = new WeakMap<Bang, number>();
 		hooks.__claudeBang = (bang, width) => {
 			const since = started.get(bang) ?? Date.now();

@@ -1,5 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { matchesKey, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { stripTerminalSequences, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
 const ANSI = /\x1b\[[0-9;]*m/g;
 const SEPARATOR = " · ";
@@ -134,18 +134,60 @@ function bangTyped(): boolean {
 	return (globalThis as { __claudeEditor?: { getText(): string } }).__claudeEditor?.getText().startsWith("!") === true;
 }
 
-export function transcriptRows(width: number, paint: Paint): string[] {
-	const full = ["Showing detailed transcript", "ctrl+o to toggle", TRANSCRIPT_KEYS].join(SEPARATOR);
-	const keys = GUTTER.length + visibleWidth(full) + TRANSCRIPT_STATUS.length < width ? TRANSCRIPT_KEYS : "? for shortcuts";
-	const hint = truncateToWidth(["Showing detailed transcript", "ctrl+o to toggle", keys].join(SEPARATOR), Math.max(1, width - GUTTER.length - TRANSCRIPT_STATUS.length), "…");
-	const gap = Math.max(0, width - GUTTER.length - visibleWidth(hint) - TRANSCRIPT_STATUS.length);
-	return [`\x1b[2m${"─".repeat(width)}\x1b[22m`, GUTTER + paint("muted", hint) + " ".repeat(gap) + paint("muted", TRANSCRIPT_STATUS.trimEnd()) + " "];
+export type TranscriptView = { rows?: string[]; tail?: string; right?: string; plainRight?: boolean; lead?: string };
+
+const LEAD = (text: string) => `[38;2;255;153;51m${text}[39m`;
+
+const BADGE_FLOOR = 7;
+
+export function wrapRight(text: string, width: number): string[] {
+	if (visibleWidth(text) <= width) return [text];
+	const rows = [""];
+	for (const word of text.trimEnd().split(" ")) {
+		const last = rows.length - 1;
+		const joined = rows[last] === "" ? word : `${rows[last]} ${word}`;
+		if (visibleWidth(joined) <= width) {
+			rows[last] = joined;
+			continue;
+		}
+		const room = rows[last] === "" ? width : width - visibleWidth(rows[last]) - 1;
+		const fill = word.length > width ? word.slice(0, room) : "";
+		rows[last] = fill ? `${rows[last]}${rows[last] === "" ? "" : " "}${fill}` : rows[last];
+		let rest = fill ? word.slice(fill.length) : word;
+		while (rest.length > width) {
+			rows.push(rest.slice(0, width));
+			rest = rest.slice(width);
+		}
+		rows.push(rest);
+	}
+	if (text.endsWith(" ") && visibleWidth(rows[rows.length - 1]) >= width) rows.push("");
+	return rows;
 }
 
-export function transcriptKey(data: string): "exit" | "swallow" | undefined {
-	if (data === "q" || matchesKey(data, "escape")) return "exit";
-	if (matchesKey(data, "up") || matchesKey(data, "down") || matchesKey(data, "enter") || /^[^\x00-\x1f\x7f]+$/.test(data)) return "swallow";
-	return undefined;
+export function flexRow(left: string, right: string, width: number, paintLeft: (text: string) => string, paintRight: (text: string) => string): string[] {
+	const leftWidth = visibleWidth(left);
+	const rightWidth = visibleWidth(right);
+	const overflow = GUTTER.length + leftWidth + rightWidth - width;
+	if (overflow <= 0) return [GUTTER + paintLeft(left) + " ".repeat(-overflow) + paintRight(right)];
+	const leftEdge = Math.round(GUTTER.length + leftWidth - (overflow * leftWidth) / (leftWidth + rightWidth));
+	const longestWord = Math.max(...right.split(" ").map((word) => word.length));
+	const rightRoom = Math.max(width - leftEdge, Math.min(BADGE_FLOOR, longestWord));
+	const leftRoom = width - GUTTER.length - rightRoom;
+	const shown = leftWidth > leftRoom ? `${stripTerminalSequences(truncateToWidth(left, leftRoom - 1, ""))}…` : left;
+	const wrapped = wrapRight(right, rightRoom);
+	return wrapped.map((line, index) => (index === 0 ? GUTTER + paintLeft(shown) : " ".repeat(GUTTER.length + leftRoom)) + paintRight(line));
+}
+
+export function transcriptRows(width: number, paint: Paint, view: TranscriptView = {}): string[] {
+	const rule = `[2m${"─".repeat(width)}[22m`;
+	if (view.rows) return [rule, ...view.rows];
+	const right = view.right ?? TRANSCRIPT_STATUS;
+	const parts = [...(view.lead ? [view.lead] : []), "Showing detailed transcript", "ctrl+o to toggle"];
+	const full = [...parts, TRANSCRIPT_KEYS].join(SEPARATOR);
+	const keys = GUTTER.length + visibleWidth(full) + visibleWidth(right) < width ? TRANSCRIPT_KEYS : "? for shortcuts";
+	const hint = [...parts, view.tail ?? keys].join(SEPARATOR);
+	const paintHint = (text: string) => (view.lead && text.startsWith(view.lead) ? LEAD(view.lead) + paint("muted", text.slice(view.lead.length)) : paint("muted", text));
+	return [rule, ...flexRow(hint, right, width, paintHint, (text) => (view.plainRight ? text : paint("muted", text)))];
 }
 
 export default function (pi: ExtensionAPI) {
@@ -153,6 +195,10 @@ export default function (pi: ExtensionAPI) {
 	let dialogOpen = false;
 	let busy = false;
 	let requestRender = () => {};
+	const transcriptView = (width: number): TranscriptView => {
+		const view = { ...(globalThis as { __claudeTranscriptView?: (width: number) => TranscriptView }).__claudeTranscriptView?.(width) };
+		return busy && !view.rows ? { ...view, lead: "working", right: view.right ?? "" } : view;
+	};
 	pi.on("agent_start", () => {
 		busy = true;
 		requestRender();
@@ -173,22 +219,21 @@ export default function (pi: ExtensionAPI) {
 	pi.on("message_end", (event) => {
 		usage = reportedUsage(event.message as Message) ?? usage;
 	});
+	pi.on("session_compact", () => {
+		usage = { input: 0 };
+		requestRender();
+	});
 	pi.on("session_start", (_event, ctx) => {
 		usage = lastUsage(ctx.sessionManager.getBranch() as Entry[]);
 		if (!ctx.hasUI) return;
-		ctx.ui.onTerminalInput((data: string) => {
-			if (!transcriptOn()) return undefined;
-			const key = transcriptKey(data);
-			if (key === "exit") ctx.ui.setToolsExpanded(false);
-			return key ? { consume: true } : undefined;
-		});
+		ctx.ui.onTerminalInput((data: string) => (globalThis as { __claudeTranscriptKeys?: (data: string) => { consume: true } | undefined }).__claudeTranscriptKeys?.(data));
 		ctx.ui.setFooter((tui, theme, footerData) => {
 			const paint: Paint = (role, text) => theme.fg(role as never, text);
 			requestRender = () => tui.requestRender();
 			return {
 				render(fullWidth: number) {
 					if (dialogOpen) return [];
-					if (transcriptOn()) return transcriptRows(fullWidth, paint);
+					if (transcriptOn()) return transcriptRows(fullWidth, paint, transcriptView(fullWidth));
 					const width = Math.max(1, fullWidth - GUTTER.length);
 					const statuses = footerData.getExtensionStatuses();
 					const line = composeFooter(
@@ -292,6 +337,15 @@ if (process.env.CLAUDE_FOOTER_SELFTEST) {
 	check(bar.length === 2 && bar[0] === `\x1b[2m${"─".repeat(132)}\x1b[22m`, "ctrl+o: a dim rule edge to edge where the prompt box was, after the one blank row the transcript already ends with (an overflowing view in m4d-bash-rows: Claude's done line, one blank, the rule)");
 	check(bar[1] === `  Showing detailed transcript · ctrl+o to toggle · ↑/↓ to scroll · v to open in notepad · ? for shortcuts${" ".repeat(19)}verbose `, "the hint row is Claude 2.1.283's, with verbose flush right one column in (measured m5a-measure-ctrlo)");
 	check(transcriptRows(90, plain)[1].startsWith("  Showing detailed transcript · ctrl+o to toggle · ? for shortcuts ") && visibleWidth(transcriptRows(90, plain)[1]) === 90, "too narrow for the scroll keys: Claude's mN keeps only ? for shortcuts");
-	check(transcriptKey("q") === "exit" && transcriptKey("\x1b") === "exit" && transcriptKey("x") === "swallow" && transcriptKey("\x1b[A") === "swallow" && transcriptKey("\x0f") === undefined && transcriptKey("\x03") === undefined, "q and esc leave the transcript; typing goes nowhere; ctrl+o and ctrl+c still reach pi");
+	const rowsAt = (width: number, view?: TranscriptView) => transcriptRows(width, plain, view).slice(1).map((row) => bare(row).trimEnd());
+	check(rowsAt(70).join("|") === "  Showing detailed transcript · ctrl+o to toggle · ? for shor…verbose", "70 columns: the hint shrinks in proportion to the badge and keeps one row (measured m15a, Claude 2.1.332)");
+	check(rowsAt(69).join("|") === "  Showing detailed transcript · ctrl+o to toggle · ? for shor…verbose|", "69 columns: the badge loses its trailing space's column, so the space wraps onto a blank second row");
+	check(rowsAt(60).join("|") === "  Showing detailed transcript · ctrl+o to toggle · ?…verbose|" && rowsAt(50).join("|") === "  Showing detailed transcript · ctrl+o to …verbose|", "narrower: the badge keeps its 7 letters and the hint gives up the rest");
+	check(rowsAt(60, { right: "7 of 7 ", tail: "n/N to navigate" }).join("|") === "  Showing detailed transcript · ctrl+o to toggle · n/…7 of 7|", "a kept search: n/N to navigate on the left, the count flush right, same wrapping");
+	const opening = "opening C:\\Users\\cuong\\AppData\\Local\\Temp\\claude\\cc-transcript-accca0e89b529623.txt ";
+	const status = rowsAt(132, { right: opening, plainRight: true });
+	check(status.length === 2 && status[0].startsWith("  Showing detailed transcript · ctrl+o to toggle · ? for …opening C:\\Users") && status[1] === `${" ".repeat(58)}29623.txt`, "a long status wraps inside its own column under the clipped hint (measured: v, Claude 2.1.332)");
+	check(rowsAt(132, { lead: "working", right: "" }).join("|") === "  working · Showing detailed transcript · ctrl+o to toggle · ↑/↓ to scroll · v to open in notepad · ? for shortcuts", "a running turn puts working first and leaves the right side empty (measured m15a-working, Claude 2.1.332)");
+	check(transcriptRows(40, plain, { rows: ["card"] }).join("|") === `[2m${"─".repeat(40)}[22m|card`, "a search bar or a help card replaces the hint row under the rule");
 	console.log("\nAll claude-footer checks passed.");
 }

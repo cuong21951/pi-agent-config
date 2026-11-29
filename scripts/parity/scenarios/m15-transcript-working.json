@@ -1,0 +1,25 @@
+{
+ "prompt": "Working run one.",
+ "rows": 30,
+ "steps": [
+  {"until": "Pause", "timeout": 60},
+  {"sleep": 1.5},
+  {"keys": "\u000f"},
+  {"sleep": 1.5},
+  {"snap": "running"},
+  {"keys": "?"},
+  {"sleep": 1},
+  {"snap": "running-help"},
+  {"keys": "?"},
+  {"until": "finished", "timeout": 40},
+  {"sleep": 1.5},
+  {"snap": "done"},
+  {"keys": "q"},
+  {"sleep": 1}
+ ],
+ "end": ".",
+ "fixture": "findings/m6g/fixture",
+ "pi_mock": true,
+ "pi_mock_model": "claude-haiku-4-5-20251001",
+ "session": "findings/m15a/working.jsonl"
+}
