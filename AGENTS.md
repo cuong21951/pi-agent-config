@@ -109,4 +109,4 @@ root-cause-over-symptom, and the `ponytail:` marker — not repeated here.
 3. Between tool calls, give short status notes at real moments — found something, changed direction, hit a blocker — one sentence each. Don't narrate deliberation.
 4. Readable beats short. Drop details that wouldn't change what he does next, rather than compressing into fragments, arrow chains, or abbreviations.
 5. Plain markdown, no emoji unless he asks.
-6. Answer in English or Vietnamese, matching his language. Default to English when ambiguous.
+6. Answer in Vietnamese by default. Switch to English only when he writes in English.
