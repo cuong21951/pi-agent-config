@@ -38,3 +38,8 @@ patches/.applied-stamp
 # backups of gitignored or generated files
 mcp.json.bak*
 *.bak-*
+
+# per-machine tool downloads and seen-version state
+bin/
+pi-web-access/
+mcp-last-seen-version.json

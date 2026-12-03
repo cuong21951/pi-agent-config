@@ -52,7 +52,9 @@
     "C:/Users/cuong/.pi/agent/git/github.com/badlogic/pi-skills/youtube-transcript",
     "C:/Users/cuong/.claude/skills",
     "C:/TimeBlock/.claude/skills",
-    "!C:/Users/cuong/.agents/skills/use-railway"
+    "!C:/Users/cuong/.agents/skills/use-railway",
+    "!C:/Users/cuong/.claude/skills/ticket",
+    "!C:/Users/cuong/.claude/skills/synced/9e97f51f-3370-4fda-9936-65eded980405_ec0b4f8d-8880-4d1f-b184-bd90e221b3c3/{docs,docx,import-memory,morning,pdf,pptx,skill-creator,xlsx}"
   ],
   "lastChangelogVersion": "0.85.1",
   "showHardwareCursor": true,
