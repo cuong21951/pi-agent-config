@@ -1,6 +1,6 @@
 ---
 name: film-download
-description: Download 4K/2160p TV series episodes via Torrentio + libtorrent (anti_piracy_verifier.py), install Vietnamese subtitles from subf2m.co, play in Kodi or MPC-HC. Use when the user asks to download/tải/kiếm a TV series episode or season in 4K/2160p, resume stalled downloads, add Vietnamese subs to downloaded episodes, or open a downloaded episode in Kodi/MPC-HC.
+description: 'Download 4K/2160p TV series episodes via Torrentio + libtorrent (anti_piracy_verifier.py), install Vietnamese subtitles from subf2m.co, play in Kodi or MPC-HC. Use whenever the user says "/film-download", "filmdownload", "tải phim", "down phim", "kiếm phim", "tải tập", "tải tập mới", "tải season", "tải <tên series> tập N", "download episode", "download season", names a series with an episode or season (S01E06, "tập 6", "mùa 2") and wants it on disk, asks to resume or check a stalled download ("tải tới đâu rồi", "download bị đứng"), wants Vietnamese subs for a downloaded episode ("kiếm sub việt", "thêm phụ đề", "sub lệch"), or wants a downloaded episode opened in Kodi/MPC-HC ("mở phim", "bật tập 6"). Series episodes only; 2160p by default.'
 ---
 
 # film-download
@@ -13,7 +13,7 @@ Pipeline: Torrentio → pick 2160p release → .torrent with HTTP trackers → l
 - Download tool: `C:\Users\cuong\Downloads\Telegram Desktop\anti_piracy_verifier.py`
 - Torrents/logs dir: `C:\Users\cuong\Downloads\torrents\`
 - Videos root: `C:\Users\cuong\Videos\`
-- Skill scripts: `scripts\` in this skill dir — always run with `PYTHONIOENCODING=utf-8 py -3.12 <script>` (Unicode release names crash the cp1252 console otherwise)
+- Skill scripts: `C:\Users\cuong\.claude\skills\film-download\scripts\` (the `scripts\...` paths below are relative to it) — always run with `PYTHONIOENCODING=utf-8 py -3.12 <script>` (Unicode release names crash the cp1252 console otherwise)
 
 ## Step 1 — IMDb ID
 

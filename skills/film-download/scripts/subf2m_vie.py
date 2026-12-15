@@ -73,12 +73,13 @@ def download_and_place(slug, eid, outdir):
     for name in zf.namelist():
         if not name.lower().endswith(".srt"):
             continue
-        m = re.search(r"S\d+E(\d+)", name)
+        m = re.search(r"S(\d+)E(\d+)", name, re.I)
         if not m:
             skipped.append(name)
             continue
-        ep = m.group(1)
-        vid = next((v for v in vids if re.search(rf"S\d+E{ep}(?!\d)", os.path.basename(v))), None)
+        ep = m.group(2)
+        se = (int(m.group(1)), int(ep))
+        vid = next((v for v in vids if (mv := re.search(r"S(\d+)E(\d+)", os.path.basename(v), re.I)) and (int(mv.group(1)), int(mv.group(2))) == se), None)
         if not vid:
             skipped.append(name)
             continue

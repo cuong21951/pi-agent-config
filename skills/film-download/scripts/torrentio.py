@@ -16,7 +16,7 @@ def main():
     out = []
     for s in d.get("streams", []):
         t = s.get("title", "")
-        if a.res != "any" and not re.search(r"2160|4K", t, re.I):
+        if a.res != "any" and not re.search(r"2160|4K" if a.res == "2160p" else re.escape(a.res), t, re.I):
             continue
         m = re.search(r"\U0001F464 (\d+)", t)
         out.append({
