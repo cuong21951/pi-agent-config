@@ -93,6 +93,9 @@
 //     the real editor (editorContainer.children[0]===this.editor); showExtensionCustom's open and close
 //     paths call renderWidgets() again so that check is re-evaluated the moment a dialog swaps the slot,
 //     instead of staying pinned to whatever it was at session start.
+// 24. not a look change: jiti keeps its transpiled-extension cache in %TEMP%\jiti, which Windows temp
+//     cleanup empties after a week without pi, and the next start re-transpiles ~430 files (16 s
+//     instead of 2 s, measured 2026-12-15). fsCache now points at <agentDir>/jiti-cache.
 // The bundle is minified, so this is string surgery on the chunk that holds AssistantMessageComponent.
 //   node patches/pi-coding-agent.patch.mjs          apply to every installed pi (idempotent)
 //   node patches/pi-coding-agent.patch.mjs --check  exit 1 unless every edit is present everywhere
@@ -534,6 +537,10 @@ const EDITS = [
 	[
 		"else event.errorMessage&&(event.reason===\"manual\"?this.showError(event.errorMessage):(",
 		"else event.errorMessage&&(event.reason===\"manual\"?this.claudeCompactError(event.errorMessage):(",
+	],
+	[
+		"createJiti(import.meta.url,{moduleCache:!1,...isBunBinary",
+		'createJiti(import.meta.url,{moduleCache:!1,fsCache:getAgentDir()+"/jiti-cache",...isBunBinary',
 	],
 ];
 

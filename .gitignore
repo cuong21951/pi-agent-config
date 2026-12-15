@@ -9,6 +9,7 @@ models-store.json
 mcp-cache.json
 mcp-npx-cache.json
 web-search-cache/
+jiti-cache/
 trust.json
 powerline-footer/
 *.log
